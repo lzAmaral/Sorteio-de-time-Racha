@@ -1,0 +1,36 @@
+// Worker único do VaiTerRacha (ADR-0008): site estático do Next + API.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "vaiterracha",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+
+  // Endereço provisório em *.workers.dev até o domínio próprio existir.
+  "workers_dev": true,
+  // URL por versão rodaria código antigo contra os dados de produção.
+  "preview_urls": false,
+
+  // Copia os cabeçalhos de segurança para o site antes de `dev` e `deploy`.
+  "build": { "command": "node scripts/generate-headers.mjs" },
+
+  "assets": {
+    "directory": "../web/out",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    // Página inexistente responde 404 com o 404.html do Next, nunca a home.
+    "not_found_handling": "404-page",
+    // Só estas rotas executam código. O resto sai direto dos assets: o sorteio
+    // abre mesmo com a API quebrada e não consome a cota de requisições.
+    "run_worker_first": ["/api/*", "/q/*", "/r/*", "/reserva/*"]
+  },
+
+  // Diz em /api/health qual versão está no ar (deploy e rollback).
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
+
+  // Guarda erros, mas não o log de cada requisição: ele registra a URL, e o
+  // token em /r/:token e /reserva/:token dá acesso à página.
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false }
+  }
+}
