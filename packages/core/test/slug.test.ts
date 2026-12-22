@@ -14,10 +14,13 @@ describe("slugFromName", () => {
     expect(slugFromName(name)).toBe(slug);
   });
 
-  it("corta nome longo sem deixar hífen na ponta", () => {
-    const name = `${"a".repeat(39)} bola`;
-    expect(slugFromName(name)).toBe("a".repeat(39));
+  it("corta nome longo entre palavras, e no meio só a que não cabe sozinha", () => {
+    const name = "Arena Society Complexo Esportivo Nossa Senhora da Conceição";
+    expect(slugFromName(name)).toBe("arena-society-complexo-esportivo-nossa");
+    expect(slugFromName(name, "k3x9")).toBe("arena-society-complexo-esportivo-k3x9");
+    expect(slugFromName(`${"a".repeat(40)} bola`)).toBe("a".repeat(40));
     expect(slugFromName("b".repeat(60))).toHaveLength(40);
+    expect(slugFromName(`a ${"b".repeat(60)}`)).toHaveLength(40);
   });
 
   it("o sufixo cabe mesmo com nome longo", () => {

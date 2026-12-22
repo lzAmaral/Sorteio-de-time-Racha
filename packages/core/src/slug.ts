@@ -18,6 +18,12 @@ export function slugFromName(name: string, suffix = ""): string {
   if (words.join("-").length < MIN_LENGTH) words.unshift("quadra");
 
   const tail = suffix && `-${suffix}`;
-  const head = words.join("-").slice(0, MAX_LENGTH - tail.length).replace(/-$/, "");
-  return head + tail;
+  return shorten(words.join("-"), MAX_LENGTH - tail.length) + tail;
+}
+
+/** Corta entre palavras. Uma palavra que sozinha não cabe é cortada no meio. */
+function shorten(slug: string, max: number): string {
+  if (slug.length <= max) return slug;
+  const lastWordEnd = slug.lastIndexOf("-", max);
+  return slug.slice(0, lastWordEnd >= MIN_LENGTH ? lastWordEnd : max);
 }
