@@ -17,6 +17,7 @@
     "@racha/contracts": "*",
     "@racha/core": "*",
     "@racha/db": "*",
+    "better-auth": "^1.7.31",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.5",
     "zod": "^4.6.7"

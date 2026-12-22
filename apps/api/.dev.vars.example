@@ -1,0 +1,11 @@
+# Login do dono na sua máquina. Copie para `.dev.vars`, que o Git ignora, e preencha.
+# Como criar a credencial: README, "Login com Google".
+
+PUBLIC_URL=http://localhost:8787
+
+# Gere com: openssl rand -base64 32
+BETTER_AUTH_SECRET=
+
+# Para entrar sem o Google, qualquer texto serve: veja test/support/session.ts.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

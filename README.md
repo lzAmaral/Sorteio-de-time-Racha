@@ -92,6 +92,34 @@ Mostra quantas vezes cada evento aconteceu e de onde vieram as visitas. Só lê 
 a origem aparecer, link divulgado leva `?utm_source=whatsapp`, `instagram`, `google` ou
 `indicacao`; sem isso, a visita do WhatsApp conta como "Direto".
 
+### Login com Google
+
+Só o dono da quadra entra em uma conta. Sem as quatro variáveis abaixo, o login responde
+`501` e o resto do site funciona.
+
+1. No [Google Cloud](https://console.cloud.google.com/auth/overview), crie um projeto e
+   registre o app em **Google Auth Platform**, com público **External**. Não adicione escopo:
+   o login usa só nome, e-mail e foto. Em **Audience**, clique em **Publish app**.
+2. Em **Clients → Create client**, escolha **Web application** e cadastre os endereços de
+   retorno (**Authorized redirect URIs**), exatamente assim:
+   - `https://endereco-publico/api/auth/callback/google`
+   - `http://localhost:8787/api/auth/callback/google`
+3. Copie o ID e o segredo na hora: o Google não mostra o segredo de novo.
+4. Grave as variáveis. Cada comando pede o valor e já publica:
+
+```bash
+npm exec --workspace=@racha/api -- wrangler secret put PUBLIC_URL            # https://endereco-publico
+npm exec --workspace=@racha/api -- wrangler secret put GOOGLE_CLIENT_ID
+npm exec --workspace=@racha/api -- wrangler secret put GOOGLE_CLIENT_SECRET
+openssl rand -base64 32 | npm exec --workspace=@racha/api -- wrangler secret put BETTER_AUTH_SECRET
+```
+
+`PUBLIC_URL` é a única origem aceita. Ao trocar de domínio, troque também a variável e o
+endereço de retorno no Google. Trocar o `BETTER_AUTH_SECRET` desconecta todo mundo.
+
+Na sua máquina, copie `apps/api/.dev.vars.example` para `apps/api/.dev.vars` e preencha. Para
+entrar sem o Google, deixe o `dev:api` rodando e use `node apps/api/test/support/session.ts`.
+
 ## Voltando uma versão
 
 ```bash
