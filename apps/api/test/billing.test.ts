@@ -10,6 +10,7 @@ import { createApp } from "../src/app";
 import type { Bindings } from "../src/env";
 import { arenaPaidUntil, recoverPendingPayments } from "../src/modules/billing";
 import { revokePeriod } from "../src/modules/billing/entitlements";
+import { MAX_PENDING_PURCHASES } from "../src/modules/billing/purchases";
 import { delivery, fakeAbacatePay, PAYER, SECRETS, signed } from "./support/abacatepay";
 import { seedArena } from "./support/seed";
 import type { Seed } from "./support/seed";
@@ -297,6 +298,80 @@ describe("POST /api/billing/purchases", () => {
       status: 404,
       body: { error: { code: "not_found" } },
     });
+  });
+});
+
+describe("limite de compras esperando pagamento", () => {
+  const refused = (minutes: number) => ({
+    status: 429,
+    body: {
+      error: {
+        code: "too_many_pending",
+        message: `Já há códigos Pix demais esperando pagamento. Pague um deles ou tente de novo em ${minutes} min.`,
+      },
+    },
+  });
+  const fill = async () => {
+    const orders = [];
+    for (let i = 0; i < MAX_PENDING_PURCHASES; i++) orders.push(await buy());
+    return orders;
+  };
+
+  it("no limite, não grava nem chama a AbacatePay, e outra quadra segue", async () => {
+    await fill();
+    wait(10 * MINUTE);
+    expect(await post(order())).toEqual(refused(50));
+    expect(abacate.count("create")).toBe(MAX_PENDING_PURCHASES);
+    expect(await db.select().from(purchases)).toHaveLength(MAX_PENDING_PURCHASES);
+    const other = await seedArena(db);
+    await buy({ arenaId: other.arenaId }, other.owner);
+  });
+
+  it("diz em Retry-After quando a primeira vence, e nessa hora volta a vender", async () => {
+    await buy();
+    wait(5 * MINUTE);
+    for (let i = 1; i < MAX_PENDING_PURCHASES; i++) await buy();
+    const response = await as(mine.owner).request(
+      "/api/billing/purchases",
+      { method: "POST", body: JSON.stringify(order()) },
+      env,
+    );
+    expect(response.headers.get("Retry-After")).toBe(String(55 * 60));
+    wait(55 * MINUTE - 1);
+    expect((await post(order())).status).toBe(429);
+    wait(1);
+    await buy();
+  });
+
+  it("pagar um abre a vaga", async () => {
+    const [first] = await fill();
+    expect((await post(order())).status).toBe(429);
+    await notify(first!.charge);
+    await buy();
+  });
+
+  it("compras simultâneas não passam juntas pela última vaga", async () => {
+    const results = await Promise.all(Array.from({ length: 20 }, () => post(order())));
+    expect(results.filter(({ status }) => status === 201)).toHaveLength(MAX_PENDING_PURCHASES);
+    expect(results.filter(({ status }) => status === 429)).toHaveLength(20 - MAX_PENDING_PURCHASES);
+    expect(abacate.charges).toHaveLength(MAX_PENDING_PURCHASES);
+  });
+
+  it("no limite, repetir a mesma requestId devolve a compra que já existe", async () => {
+    const body = order();
+    const { body: first } = await post(body);
+    for (let i = 1; i < MAX_PENDING_PURCHASES; i++) await buy();
+    expect(await post(body)).toEqual({ status: 201, body: first });
+  });
+
+  it("a AbacatePay fora do ar não gasta o limite do dono", async () => {
+    abacate.interfere(() => abacate.refuse(500, "Internal error"));
+    for (let i = 0; i < MAX_PENDING_PURCHASES; i++) {
+      expect((await post(order())).status).toBe(502);
+    }
+    abacate.interfere();
+    wait(MINUTE);
+    await buy();
   });
 });
 
@@ -839,7 +914,10 @@ describe("cron", () => {
     await buy();
     wait(4 * DAY);
     const recent = [];
-    for (let i = 0; i < 15; i++) recent.push(await buy());
+    for (let i = 0; i < 3; i++) {
+      const { arenaId, owner } = await seedArena(db);
+      for (let j = 0; j < 5; j++) recent.push(await buy({ arenaId }, owner));
+    }
     wait(MINUTE);
     await recoverPendingPayments(env);
     expect(abacate.count("check")).toBe(10);
