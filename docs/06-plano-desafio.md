@@ -134,10 +134,10 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 
 ### T10 — Métricas do funil (atualiza #6)
 **Pastas:** `apps/api/src/modules/events/`, `apps/web/lib/track.ts`
-- [ ] Eventos: oferta vista, quadra criada, Pix gerado, mensalidade paga, página publicada, reserva pedida e confirmada
-- [ ] Origem da visita registrada
-- [ ] Nome, telefone e chave Pix nunca são enviados
-- [ ] Um comando mostra o funil do dia
+- [x] Eventos: oferta vista, quadra criada, Pix gerado, mensalidade paga, página publicada, reserva pedida e confirmada
+- [x] Origem da visita registrada
+- [x] Nome, telefone e chave Pix nunca são enviados
+- [x] Um comando mostra o funil do dia
 
 ### T11 — Pronto para vender (nova)
 **Pastas:** `docs/operacao.md`, `apps/api/src/middleware/`, `apps/web/e2e/`
