@@ -17,6 +17,7 @@ export type { SwapCheck, SwapErrorCode } from "./swap";
 export { splitReserves } from "./reserves";
 export type { ReserveSplit } from "./reserves";
 export { seededRng, shuffle } from "./random";
+export { slugFromName } from "./slug";
 export {
   addDays,
   availableStarts,
@@ -35,6 +36,7 @@ export {
   occupiesCourt,
   ScheduleError,
   transitionBooking,
+  unpricedOpeningHours,
   utcToLocal,
   weekdayOf,
   weeklyOccurrences,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookingPriceCents, checkPriceRules } from "../../src/schedule";
+import { bookingPriceCents, checkPriceRules, unpricedOpeningHours } from "../../src/schedule";
 import type { PriceRule, Weekday } from "../../src/schedule";
 import { at, expectCode } from "./helpers";
 
@@ -94,5 +94,39 @@ describe("checkPriceRules", () => {
       ok: false,
       code: "faixas-sobrepostas",
     });
+  });
+});
+
+describe("unpricedOpeningHours", () => {
+  const open = (weekday: Weekday, start: string, end: string) => ({ weekday, start, end });
+
+  it("aceita preço que cobre o funcionamento, inteiro ou em partes coladas", () => {
+    const hours = [open(5, "18:00", "01:00"), open(6, "08:00", "12:00")];
+    const rules = [
+      rule(5, "17:00", "22:00", 10_000),
+      rule(5, "22:00", "01:00", 15_000),
+      rule(6, "08:00", "12:00", 20_000),
+    ];
+    expect(unpricedOpeningHours(hours, rules)).toEqual([]);
+    expect(unpricedOpeningHours([], [])).toEqual([]);
+  });
+
+  it("aponta a faixa com começo, meio ou fim sem preço", () => {
+    const hours = [open(1, "08:00", "12:00"), open(2, "08:00", "12:00"), open(3, "08:00", "12:00")];
+    const rules = [
+      rule(1, "08:30", "12:00", 10_000),
+      rule(2, "08:00", "10:00", 10_000),
+      rule(2, "10:30", "12:00", 10_000),
+      rule(3, "08:00", "11:30", 10_000),
+    ];
+    expect(unpricedOpeningHours(hours, rules)).toEqual(hours);
+    expect(unpricedOpeningHours(hours, [])).toEqual(hours);
+  });
+
+  it("a madrugada de sábado para domingo conta o preço de domingo", () => {
+    const hours = [open(6, "20:00", "02:00")];
+    const saturday = rule(6, "20:00", "00:00", 10_000);
+    expect(unpricedOpeningHours(hours, [saturday])).toEqual(hours);
+    expect(unpricedOpeningHours(hours, [saturday, rule(0, "00:00", "02:00", 12_000)])).toEqual([]);
   });
 });

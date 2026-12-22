@@ -5,6 +5,14 @@ export type Bindings = {
   ASSETS: Fetcher;
   CF_VERSION_METADATA: WorkerVersionMetadata;
   DB: D1Database;
+  /**
+   * Login do dono (README, "Login com Google"). Sem as quatro, só o login fica fora: o
+   * site, o sorteio e as rotas públicas funcionam.
+   */
+  PUBLIC_URL?: string;
+  BETTER_AUTH_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
 };
 
 export type AppEnv = {
