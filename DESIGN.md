@@ -1,0 +1,65 @@
+# DESIGN.md · VaiTerRacha
+
+> Se este arquivo e o código discordarem, vale o código até o dono do projeto decidir.
+> Anote o conflito em Perguntas abertas.
+
+## Produto
+Aluguel de quadra esportiva pelo celular. Três usos, todos com o celular na mão:
+- **Cliente:** abre o link da quadra, escolhe um horário livre e reserva em menos de 1 minuto,
+  sem criar conta.
+- **Dono da quadra:** vê o dia, confirma pedidos com um toque e bloqueia horário de telefone.
+  É quem paga.
+- **Organizador:** cola a lista do grupo e sorteia os times. Grátis e funciona sem internet.
+
+**Tarefa principal:** achar um horário livre e reservar.
+
+## Público e voz
+Gente de todas as idades, na beira da quadra, com pressa e sol na tela. Português do Brasil,
+informal e direto: "Escolha um horário", "Pedido enviado". Sem gíria forçada nas telas de
+dinheiro. Datas "qua., 23/12", horas "19h30", valores "R$ 120,00".
+
+## Sensação
+**Palavras:** direto, confiável, rápido.
+**Nunca parecer:** casa de apostas. Nada de neon, número piscando ou urgência falsa do tipo
+"última vaga".
+
+## Marca
+- **Símbolo:** a camisa que já existe (`apps/web/app/icon.svg`).
+- **Destaque:** laranja colete `#f97316`, **sempre com texto preto** (contraste 6,3). Branco no
+  laranja não passa (2,8). Texto e link laranja no fundo branco usam `#c2410c` (5,2).
+- **Base:** branco, preto `#18181b` e cinza `#52525b` para apoio.
+- **Situação** nunca depende só da cor: tem sempre texto ou ícone.
+  - Livre e confirmado: verde `#166534` sobre `#dcfce7`.
+  - Pendente: `#713f12` sobre amarelo `#fef08a`, com relógio.
+  - Problema: vermelho `#991b1b` sobre `#fee2e2`.
+- **Onde vai o laranja:** a ação principal da tela e a marca. Uma vez por tela.
+- **Letra:** Geist, já em uso, com números alinhados em horários e preços.
+
+## Referências
+- **Nubank** — pegar: valor grande, uma decisão por tela, confirmação sem dúvida. Evitar:
+  esconder ação importante em menu (assumido).
+- **iFood** — pegar: opções em fileira que desliza e resumo fixo embaixo. Evitar: excesso de
+  banner, selo e promoção (assumido).
+- **Google Agenda** — pegar: dia em blocos, buraco visível de relance. Evitar: texto minúsculo
+  e muitas cores na visão de semana (assumido).
+
+## Limites
+- **Tela:** 360 px primeiro. O painel também funciona no computador.
+- **Toque:** alvo de 44 px ou mais, ação principal ao alcance do polegar, campo com letra de 16 px.
+- **Leitura:** contraste AA, corpo com 16 px. Só tema claro.
+- **Peso:** até 145 KB de JavaScript inicial na página de reserva.
+- **Ícones:** lucide. **Componentes:** shadcn sobre Base UI. Escolhas em
+  [docs/pesquisa/04-bibliotecas-ui.md](docs/pesquisa/04-bibliotecas-ui.md).
+- **Movimento:** curto, só para mostrar que algo mudou. Respeita quem pede menos animação.
+
+## Decisões
+- 2026-12-22 — Direto e confiável — o dono confia dinheiro e agenda ao sistema.
+- 2026-12-22 — Laranja, e não verde — lembra o colete, foge do padrão do futebol e deixa o verde
+  livre para "horário livre".
+- 2026-12-22 — Texto preto no laranja — branco não se lê no sol.
+- 2026-12-22 — O sorteio também ganha o laranja, sem mudar o funcionamento — um produto só.
+- 2026-12-22 — Só tema claro no desafio — uso de dia e metade dos estados para desenhar.
+
+## Perguntas abertas
+- O que evitar de cada referência (assumido acima).
+- Foto da quadra na página pública? Os contratos ainda não preveem imagem.
