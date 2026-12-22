@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "wrangler d1 migrations apply DB --local --force && wrangler dev",
     "deploy": "wrangler deploy",
+    "boundaries": "node scripts/check-boundaries.mjs",
     "test": "vitest run",
     "test:build": "RACHA_SITE=build vitest run test/worker.test.ts",
     "typecheck": "tsc --noEmit"

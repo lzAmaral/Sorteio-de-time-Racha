@@ -33,6 +33,9 @@ jobs:
       - name: Instala dependências
         run: npm ci
 
+      - name: Fronteiras entre módulos
+        run: npm run boundaries
+
       - name: Typecheck
         run: npm run typecheck
 
