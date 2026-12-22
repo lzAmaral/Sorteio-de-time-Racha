@@ -7,7 +7,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import app from "../src";
 import { createApp, ROUTES } from "../src/app";
 import { ApiError } from "../src/errors";
+import { arenasRoutes } from "../src/modules/arenas";
 import { occupyRecurringSlots } from "../src/modules/bookings/slots";
+import { eventsRoutes } from "../src/modules/events";
 import { registerRoutes } from "../src/register";
 import { route } from "../src/route";
 import { seedArena } from "./support/seed";
@@ -162,10 +164,11 @@ const errorOf = (code: contracts.ErrorCode) => ({
 
 const isOpen = ({ access }: Endpoint) => access === "public" || access === "signed";
 const pending = ENDPOINTS.filter(({ path }) => path !== "/api/health");
-/** As públicas que ainda respondem 501. */
-const open = pending.filter(
-  (endpoint) => isOpen(endpoint) && endpoint.path !== contracts.sendEvent.path,
-);
+/** Módulos prontos: o comportamento deles é conferido no teste de cada um. */
+const READY = new Set([...arenasRoutes, ...eventsRoutes].map(({ endpoint }) => endpoint));
+/** As que ainda respondem 501. */
+const unfinished = pending.filter((endpoint) => !READY.has(endpoint));
+const open = unfinished.filter(isOpen);
 const restricted = pending.filter((endpoint) => !isOpen(endpoint));
 const withOwner = restricted.filter(({ access }) => typeof access === "object");
 
@@ -189,7 +192,7 @@ describe("rotas ainda sem código", () => {
     },
   );
 
-  it("/api/auth/* responde 501", async () => {
+  it("/api/auth/* responde 501 sem as variáveis do login", async () => {
     for (const method of ["GET", "POST"]) {
       const response = await app.request("/api/auth/get-session", { method }, server.env);
       expect(response.status).toBe(501);
@@ -198,7 +201,7 @@ describe("rotas ainda sem código", () => {
   });
 
   it("as de dono respondem 501 para o próprio dono", async () => {
-    for (const endpoint of restricted) {
+    for (const endpoint of unfinished.filter((endpoint) => !isOpen(endpoint))) {
       const { headers: _, ...result } = await call(as(mine.owner), endpoint);
       expect(result, name(endpoint)).toEqual(errorOf("not_implemented"));
     }
