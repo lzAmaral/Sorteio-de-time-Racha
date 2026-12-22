@@ -1,6 +1,6 @@
 # ADR-0008 — Monólito modular com contratos, em um único Worker
 
-- **Status:** proposta (22/12/2026) — vale quando este documento entrar na `master`.
+- **Status:** aceita (22/12/2026, decisão do dono do projeto)
   Substitui o item 1 (Pages) do ADR-0006 e adia o uso de Durable Objects previsto nele.
 - **Contexto:** vários agentes de código vão trabalhar ao mesmo tempo. O que gera conflito
   é arquivo compartilhado e contrato implícito. Hoje a UI inteira vive em
