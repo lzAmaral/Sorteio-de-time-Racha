@@ -1,15 +1,11 @@
 import type { Agenda, agendaQuery, Booking } from "@racha/contracts";
-import { isRequestExpired, localDayInterval } from "@racha/core";
-import type { BookingStatus } from "@racha/core";
+import { localDayInterval } from "@racha/core";
 import type { Db } from "@racha/db";
 import { bookings } from "@racha/db/bookings";
 import { and, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
 import type * as z from "zod";
+import { statusAt } from "../slots";
 import type { Booking as BookingRow } from "../slots";
-
-/** Situação agora: o pedido vencido só vira `expirada` no banco quando alguém toma o horário. */
-export const statusAt = (row: BookingRow, now: number): BookingStatus =>
-  isRequestExpired(row, now) ? "expirada" : row.status;
 
 /** A linha do banco como o dono vê. */
 export function toBooking(row: BookingRow, now: number): Booking {

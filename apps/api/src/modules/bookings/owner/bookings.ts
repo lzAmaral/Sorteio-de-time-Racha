@@ -5,9 +5,14 @@ import { and, eq } from "drizzle-orm";
 import type * as z from "zod";
 import { ApiError } from "../../../errors";
 import { recordEvent } from "../../events";
-import { completeBooking, confirmBooking, occupySlots, releaseSlots } from "../slots";
+import {
+  completeBooking,
+  confirmBooking,
+  occupySlots,
+  releaseSlots,
+  statusAt,
+} from "../slots";
 import type { Booking, BookingDetails } from "../slots";
-import { statusAt } from "./agenda";
 import { ownCourt, tablePrice } from "./court";
 
 /**

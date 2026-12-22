@@ -3,6 +3,7 @@ import {
   BOOKING_STATUSES,
   bookingBlocks,
   canTransitionBooking,
+  isRequestExpired,
   occupiesCourt,
 } from "@racha/core";
 import type { BookingStatus, Interval } from "@racha/core";
@@ -22,6 +23,13 @@ import { and, eq, gt, inArray, lt, not, sql } from "drizzle-orm";
 
 export type Booking = typeof bookings.$inferSelect;
 export type RecurringBooking = typeof recurringBookings.$inferSelect;
+
+/**
+ * Situação já com o prazo: o banco só grava `expirada` quando outro pedido precisa do
+ * horário, então até lá a linha continua `solicitada`.
+ */
+export const statusAt = (booking: Booking, now: number): BookingStatus =>
+  isRequestExpired(booking, now) ? "expirada" : booking.status;
 
 /** Dados de uma reserva nova. ID, token e txid são gerados aqui. */
 export interface NewBooking {

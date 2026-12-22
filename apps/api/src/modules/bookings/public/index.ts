@@ -12,9 +12,9 @@ import { ApiError } from "../../../errors";
 import { route } from "../../../route";
 import { findPublishedArena } from "../../arenas";
 import { recordEvent } from "../../events";
-import { occupySlots, releaseSlots } from "../slots";
+import { occupySlots, releaseSlots, statusAt } from "../slots";
 import type { Booking } from "../slots";
-import { bookingByLink, currentStatus, findByToken } from "./link";
+import { bookingByLink, findByToken } from "./link";
 import { findAvailability, priceRequest } from "./offer";
 
 /** Rotas de quem aluga, sem conta (T06). */
@@ -66,7 +66,7 @@ export const publicRoutes = [
   route(cancelBookingByLink, async ({ params, db, now }) => {
     const booking = await findByToken(db, params.token);
     if (booking.status === "cancelada") return bookingByLink(db, booking, now);
-    if (!canTransitionBooking(currentStatus(booking, now), "cancelada").ok) {
+    if (!canTransitionBooking(statusAt(booking, now), "cancelada").ok) {
       throw new ApiError("invalid_transition", "Essa reserva não pode mais ser cancelada.");
     }
     if (booking.startsAt <= now) {
