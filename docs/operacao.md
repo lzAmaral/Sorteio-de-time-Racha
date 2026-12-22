@@ -71,8 +71,10 @@ quadra), então os números são de um grupo, e não de uma pessoa.
 | `RATE_LIMIT_PURCHASE` | 10 | o dono compra uma vez por mês |
 | `RATE_LIMIT_EVENT` | 30 | cada visita à oferta manda 1 |
 
-A Cloudflare conta por data center e com atraso: o limite segura disparo em série, não é exato. O
-webhook da AbacatePay fica de fora. Se o recurso falhar, a API segue sem ele.
+A Cloudflare conta por data center e com atraso: o limite segura disparo em série, não é exato.
+Medido no ar em 22/12/2026, no de 20 por minuto: de 60 tentativas na mesma conexão, 19 passaram; de
+30 em conexões novas, passaram todas. Quem garante contra encher a agenda são os limites do banco,
+abaixo. O webhook da AbacatePay fica de fora. Se o recurso falhar, a API segue sem ele.
 
 ### Gravados no banco
 
