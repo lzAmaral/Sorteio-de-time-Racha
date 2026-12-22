@@ -1,11 +1,22 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTestHarness, experimental_readRawConfig } from "wrangler";
 import type { Bindings } from "../../src/env";
 
 const root = join(import.meta.dirname, "../..");
+
+/**
+ * Todas as variáveis do `.dev.vars`, vazias. Sem isto, o teste usaria as da máquina de quem
+ * roda: o resultado mudaria, e a chave da AbacatePay poderia ser a de verdade.
+ */
+const NO_SECRETS = Object.fromEntries(
+  Array.from(
+    readFileSync(join(root, ".dev.vars.example"), "utf8").matchAll(/^\w+(?==)/gm),
+    ([name]) => [name, ""],
+  ),
+);
 
 /**
  * Sobe o Worker de verdade (workerd), com o wrangler.jsonc de produção e um D1 local
@@ -31,9 +42,9 @@ export async function startWorker({
         config: {
           ...rawConfig,
           build: undefined,
-          vars,
           assets: { ...rawConfig.assets, directory: site },
         },
+        secrets: { ...NO_SECRETS, ...vars },
       },
     ],
   });
