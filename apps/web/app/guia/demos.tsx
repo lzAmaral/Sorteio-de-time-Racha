@@ -122,7 +122,7 @@ export function GuideDemos() {
               <Check />
             </Button>
           </div>
-          <CopyButton variant="outline" text="https://vaiterracha.com.br/q/arena-do-bairro">
+          <CopyButton variant="outline" text="https://vaiterracha.app/q/arena-do-bairro">
             Copiar link
           </CopyButton>
         </div>
