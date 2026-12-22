@@ -25,15 +25,16 @@ export function Paid({
   autoPublish: boolean;
 }) {
   const { setArena, reload } = usePanel();
-  const [isPublishing, setPublishing] = useState(false);
   const [isPublished, setPublished] = useState(false);
   const [failure, setFailure] = useState<unknown>();
   const [wasPaused] = useState(
     () => arena.publishedAt !== null && (arena.paidUntil ?? 0) <= Date.now(),
   );
-  const hasStarted = useRef(false);
   const missing = pendingSteps(arena);
   const isDraft = arena.publishedAt === null;
+  // Já começa publicando, para o botão não aparecer solto por um instante.
+  const [isPublishing, setPublishing] = useState(autoPublish && isDraft && missing.length === 0);
+  const hasStarted = useRef(false);
 
   async function publish() {
     setPublishing(true);
@@ -56,7 +57,7 @@ export function Paid({
     window.scrollTo(0, 0);
     clearOrders(arena.id);
     void setArena({ ...arena, paidUntil });
-    if (autoPublish && isDraft && missing.length === 0) void publish();
+    if (isPublishing) void publish();
   });
 
   if (isPublished) return <Published arena={arena} paidUntil={formatDay(paidUntil)} />;
