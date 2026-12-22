@@ -149,6 +149,14 @@ describe("cadastro da quadra", () => {
 
   const arena = { requestId, name: "Arena", whatsapp: "(11) 3333-4444", city: "São Paulo" };
 
+  it("o preço mais alto aceito, na reserva mais longa, cabe no total", () => {
+    const priced = (centsPerHour: number) =>
+      problem(contracts.priceRules, [{ ...range, centsPerHour }]);
+    expect(priced(400_000)).toBe("ok");
+    expect(problem(contracts.cents, 400_000 * 24)).toBe("ok");
+    expect(priced(400_001)).toContain("R$ 4.000");
+  });
+
   it("normaliza telefone e chave Pix e preenche os padrões", () => {
     expect(
       contracts.arenaInput.parse({
