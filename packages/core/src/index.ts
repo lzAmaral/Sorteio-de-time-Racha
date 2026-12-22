@@ -47,6 +47,7 @@ export {
   localDayInterval,
   localToUtc,
   longestDuration,
+  mergeIntervals,
   occupiesCourt,
   openingHoursFromGroups,
   operatingDateOf,
