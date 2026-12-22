@@ -23,3 +23,11 @@ export { bookingPriceCents } from "./price";
 export { BLOCK_MINUTES, bookingBlocks } from "./blocks";
 export { weeklyOccurrences } from "./weekly";
 export type { WeeklyOccurrence } from "./weekly";
+export {
+  BOOKING_STATUSES,
+  canTransitionBooking,
+  isRequestExpired,
+  occupiesCourt,
+  transitionBooking,
+} from "./status";
+export type { BookingStatus } from "./status";
