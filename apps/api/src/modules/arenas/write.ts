@@ -1,4 +1,4 @@
-import { MAX_COURTS } from "@racha/contracts";
+import { MAX_ARENAS, MAX_COURTS } from "@racha/contracts";
 import type { arenaInput, arenaPatch, Arena, courtInput, courtPatch } from "@racha/contracts";
 import { unpricedOpeningHours } from "@racha/core";
 import { newId, selectRows } from "@racha/db";
@@ -20,19 +20,28 @@ export async function createArena(
   { pix, ...data }: z.output<typeof arenaInput>,
   now: number,
 ): Promise<string> {
+  const ofOwner = eq(arenas.ownerId, ownerId);
   for (const slug of slugCandidates(data.name)) {
     const arena = { ...data, ...pixColumns(pix), id: newId(), ownerId, slug };
-    const [, [saved]] = await db.batch([
-      // Não grava se o endereço ou a `requestId` já existirem. A linha seguinte diz qual foi.
+    const [, owned] = await db.batch([
+      // Não grava se o endereço ou a `requestId` já existirem, ou se a conta está no limite.
+      // As arenas da conta, lidas em seguida, dizem qual foi.
       db
         .insert(arenas)
-        .values({ ...arena, createdAt: now, updatedAt: now })
+        .select(
+          selectRows(
+            arenas,
+            [{ ...arena, publishedAt: null, createdAt: now, updatedAt: now }],
+            sql`(select count(*) from ${arenas} where ${ofOwner}) < ${MAX_ARENAS}`,
+          ),
+        )
         .onConflictDoNothing(),
-      db
-        .select({ id: arenas.id })
-        .from(arenas)
-        .where(and(eq(arenas.ownerId, ownerId), eq(arenas.requestId, data.requestId))),
+      db.select({ id: arenas.id, requestId: arenas.requestId }).from(arenas).where(ofOwner),
     ]);
+    const saved = owned.find(({ requestId }) => requestId === data.requestId);
+    if (!saved && owned.length >= MAX_ARENAS) {
+      throw new ApiError("limit_reached", `Cada conta pode ter até ${MAX_ARENAS} páginas de quadra.`);
+    }
     if (!saved) continue;
     // Pedido repetido encontra a arena de antes, com outro ID, e não conta de novo.
     if (saved.id === arena.id) {

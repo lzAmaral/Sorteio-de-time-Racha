@@ -83,6 +83,7 @@ São exatos, inclusive com pedidos simultâneos.
 | Pedidos sem resposta, por telefone na mesma quadra | 4 | `MAX_PENDING`, em `modules/bookings/slots.ts` | dois rachas por semana, para esta semana e a próxima |
 | Pedidos sem resposta, por telefone no total | 6 | idem | os dois da semana em mais uma quadra, enquanto a primeira não responde |
 | Pedidos sem resposta, por quadra | 40 | idem | mais do que o dono recebe em um prazo de resposta, e ainda dá para recusar à mão |
+| Páginas de quadra, por conta | 5 | `MAX_ARENAS`, em `packages/contracts/src/arenas.ts` | rede pequena cabe; ninguém enche o banco com uma conta só |
 | Códigos Pix esperando pagamento, por quadra | 5 | `MAX_PENDING_PURCHASES`, em `modules/billing/purchases.ts` | os dois planos, com sobra para quem fecha a tela e volta |
 | Visitas contadas por hora, no site todo | 500 | `MAX_CLIENT_EVENTS_PER_HOUR`, em `modules/events/index.ts` | protege a cota de gravação do banco |
 

@@ -28,7 +28,10 @@ export const purchase = z.strictObject({
   paidUntil: instant.nullable(),
 });
 
-/** O dono é conferido pelo `arenaId` do corpo. Erros próprios: `payment_provider_error`. */
+/**
+ * O dono é conferido pelo `arenaId` do corpo. Erros próprios: `payment_provider_error`,
+ * `too_many_pending`.
+ */
 export const createPurchase = endpoint({
   method: "POST",
   path: "/api/billing/purchases",
