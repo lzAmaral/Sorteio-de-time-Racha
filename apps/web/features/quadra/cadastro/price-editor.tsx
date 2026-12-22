@@ -4,7 +4,7 @@ import type { DayPrices } from "@racha/core";
 import { Plus, X } from "lucide-react";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { DAY, minutesOf, TimeSelect } from "./time-select";
@@ -223,11 +223,19 @@ function WeekPrices({ result }: { result: DayPrices[] }) {
   );
 }
 
-function MoneyField({
+/** 12050 → "120,50"; 12000 → "120". Para preencher o `MoneyField`. */
+export const centsText = (value: number | null) =>
+  value === null
+    ? ""
+    : `${Math.floor(value / 100)}${value % 100 ? `,${String(value % 100).padStart(2, "0")}` : ""}`;
+
+/** Valor em reais, como texto. Quem usa converte com `parseCents`. */
+export function MoneyField({
   label,
   value,
   onChange,
   error,
+  help,
   large = false,
   autoFocus,
 }: {
@@ -235,6 +243,7 @@ function MoneyField({
   value: string;
   onChange: (value: string) => void;
   error?: string;
+  help?: string;
   large?: boolean;
   autoFocus?: boolean;
 }) {
@@ -259,10 +268,11 @@ function MoneyField({
           maxLength={12}
           autoFocus={autoFocus}
           aria-invalid={!!error}
-          aria-describedby={error && `${id}-error`}
+          aria-describedby={error ? `${id}-error` : help && `${id}-help`}
           className={large ? "h-14 pl-12 text-2xl font-semibold tabular-nums" : "pl-10 tabular-nums"}
         />
       </div>
+      {help && !error && <FieldDescription id={`${id}-help`}>{help}</FieldDescription>}
       <FieldError id={`${id}-error`}>{error}</FieldError>
     </Field>
   );

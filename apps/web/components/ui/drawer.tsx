@@ -63,6 +63,14 @@ function DrawerClose({ ...props }: DrawerPrimitive.Close.Props) {
   return <DrawerPrimitive.Close data-slot="drawer-close" {...props} />
 }
 
+/**
+ * Em volta do `DrawerContent` quando a folha tem campo de texto: mantém o campo à vista com o
+ * teclado aberto e informa a altura dele em `--drawer-keyboard-inset`, para o rodapé subir.
+ */
+function DrawerKeyboardProvider(props: DrawerPrimitive.VirtualKeyboardProvider.Props) {
+  return <DrawerPrimitive.VirtualKeyboardProvider {...props} />
+}
+
 function DrawerOverlay({
   className,
   ...props
@@ -215,6 +223,7 @@ function DrawerDescription({
 export {
   Drawer,
   DrawerPortal,
+  DrawerKeyboardProvider,
   DrawerOverlay,
   DrawerSwipeHandle,
   DrawerTrigger,
