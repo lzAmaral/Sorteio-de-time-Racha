@@ -43,10 +43,13 @@ Os papéis estão em `apps/web/app/globals.css`; as peças, em `apps/web/compone
 | Peça | Quando usar |
 |---|---|
 | `button` | Laranja (`default`) uma vez por tela. `whatsapp` no lugar dele quando a ação abre o WhatsApp. `selected` para ligado. `loading` ao enviar |
-| `option` | Escolher um entre poucos: dia, quadra, horário, duração, plano |
+| `option` | Escolher entre poucos: dia, quadra, horário, duração, plano. `multiple` quando vale mais de um, como os dias da semana |
 | `action-bar` | Resumo e ação principal presos embaixo |
 | `field`, `input`, `textarea` | Todo campo, com rótulo visível e erro que diz como corrigir |
 | `badge` | Situação: `success`, `pending`, `destructive`, sempre com palavra |
+| `native-select` | Lista longa, como a hora de abrir: usa a roda do próprio celular |
+| `alert` | Aviso que fica na tela. `destructive` diz o que falhou e como resolver, perto do botão |
+| `copy-button` | Copiar link ou código, com a confirmação no próprio botão |
 | `drawer` | Decisão rápida sem sair da tela. Carregar sob demanda na página pública |
 | `toast` | Só no painel, para o que dá para desfazer |
 | `card` | Agrupar no painel e no sorteio. Não pôr um dentro do outro |

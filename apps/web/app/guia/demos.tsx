@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { Check, Clock, Copy, MessageCircle, X } from "lucide-react";
 import { ActionBar } from "@/components/ui/action-bar";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import {
   Drawer,
   DrawerClose,
@@ -17,6 +19,7 @@ import {
 } from "@/components/ui/drawer";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Option, OptionGroup } from "@/components/ui/option";
 import { Textarea } from "@/components/ui/textarea";
 import { toast, Toaster } from "@/components/ui/toast";
@@ -82,6 +85,13 @@ export function GuideDemos() {
               </Option>
             ))}
           </OptionGroup>
+          <OptionGroup legend="Dias em que abre (marca mais de um)" scroll>
+            {DAYS.slice(1).map((day, i) => (
+              <Option key={day} multiple name="abre" value={i} defaultChecked={i < 3}>
+                {day}
+              </Option>
+            ))}
+          </OptionGroup>
         </div>
       </Section>
 
@@ -112,6 +122,9 @@ export function GuideDemos() {
               <Check />
             </Button>
           </div>
+          <CopyButton variant="outline" text="https://vaiterracha.app/q/arena-do-bairro">
+            Copiar link
+          </CopyButton>
         </div>
       </Section>
 
@@ -158,7 +171,24 @@ export function GuideDemos() {
             <FieldLabel htmlFor="regras">Regras de cancelamento</FieldLabel>
             <Textarea id="regras" placeholder="Ex.: grátis até 6 horas antes" />
           </Field>
+          <Field>
+            <FieldLabel htmlFor="abre">Abre às</FieldLabel>
+            <NativeSelect id="abre" defaultValue="18:00">
+              {["17:00", "17:30", "18:00", "18:30"].map((time) => (
+                <option key={time} value={time}>
+                  {time.replace(":", "h")}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
         </FieldGroup>
+      </Section>
+
+      <Section title="Aviso na tela" rule="Fica até a situação mudar. O de falha diz o que fazer agora.">
+        <div className="grid gap-3">
+          <Alert>Estas mudanças ainda não foram salvas.</Alert>
+          <Alert variant="destructive">Sem internet. Confira a conexão e tente de novo.</Alert>
+        </div>
       </Section>
 
       <Section title="Folha e aviso" rule="Folha para uma decisão rápida sem sair da tela. Aviso só para o que dá para desfazer.">

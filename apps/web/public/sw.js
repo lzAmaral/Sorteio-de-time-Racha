@@ -10,8 +10,10 @@
  *     segundo plano (stale-while-revalidate). Resposta instantânea no 4G ruim
  *     da beira da quadra, e a próxima visita já pega a versão atualizada.
  *
- * API, página da quadra, presença e reserva ficam fora (NEVER_INTERCEPT): horário
- * livre velho engana quem vai reservar, e link com token não fica no aparelho.
+ * API, painel, página da quadra, presença e reserva ficam fora (NEVER_INTERCEPT):
+ * horário livre velho engana quem vai reservar, o dono precisa do painel de agora, e
+ * link com token não fica no aparelho. O painel também não pode abrir o sorteio
+ * quando falta internet: o que foi digitado nele já fica guardado por ele mesmo.
  *
  * Contra o clássico "o SW travou a versão velha pra sempre": o nome do cache é
  * versionado (CACHE_VERSION), o `activate` apaga todo cache de versão anterior
@@ -19,7 +21,7 @@
  * SW, suba o CACHE_VERSION.
  */
 
-const CACHE_VERSION = "v3";
+const CACHE_VERSION = "v4";
 const SHELL_CACHE = `racha-shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `racha-assets-${CACHE_VERSION}`;
 const CURRENT_CACHES = [SHELL_CACHE, ASSET_CACHE];
@@ -35,7 +37,7 @@ const SHELL_URLS = [
 const OFFLINE_FALLBACK = "/";
 
 /** Rotas que vão sempre direto à rede: sem interceptar, sem guardar. */
-const NEVER_INTERCEPT = ["/api", "/q", "/r", "/reserva"];
+const NEVER_INTERCEPT = ["/api", "/painel", "/q", "/r", "/reserva"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -86,21 +86,21 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 ### T05 — Conta do dono e cadastro da quadra (parte das #9 e #15)
 **Pastas:** `apps/api/src/modules/{identity,arenas}/`, `apps/web/features/{conta,quadra}/`, `apps/web/app/painel/`
 - [ ] Login com Google via better-auth; link por e-mail só depois do domínio próprio
-- [ ] Dono cadastra de 1 a 5 quadras, funcionamento, preços e chave Pix em até 5 minutos
-- [ ] Prévia da página antes de pagar
+- [x] Dono cadastra de 1 a 5 quadras, funcionamento, preços e chave Pix em até 5 minutos
+- [x] Prévia da página antes de pagar
 - [ ] Mensalistas que já existem entram no cadastro, para a página não mostrar horário ocupado como livre
-- [ ] Teste: dono A recebe 404 ao ler ou alterar dados do dono B
+- [x] Teste: dono A recebe 404 ao ler ou alterar dados do dono B
 
 ### T06 — Reserva pelo celular, sem conta (versão mínima da #21)
 **Pastas:** `apps/api/src/modules/bookings/public/`, `apps/web/features/reserva/`, `apps/web/app/{q,reserva}/`
 - [ ] Do link ao pedido de reserva em menos de 1 minuto
 - [ ] Mostra preço, regras de cancelamento e valor total antes de confirmar
-- [ ] Dois pedidos simultâneos para o mesmo horário: um entra, o outro recebe `409` (teste)
+- [x] Dois pedidos simultâneos para o mesmo horário: um entra, o outro recebe `409` (teste)
 - [ ] Pedido segura o horário, mostra o prazo ao cliente e, se não confirmado, expira e libera
 - [ ] Até 145 KB de JavaScript inicial; folha inferior e QR sob demanda
 - [ ] Cliente vê o Pix da quadra, avisa pelo WhatsApp e acompanha a reserva por link próprio
 - [ ] Tela diz que a reserva só vale após a confirmação da quadra
-- [ ] Página pública não revela quem reservou (teste sobre o JSON)
+- [x] Página pública não revela quem reservou (teste sobre o JSON)
 
 ### T07 — Agenda do dono (versão mínima da #15)
 **Pastas:** `apps/api/src/modules/bookings/owner/`, `apps/web/features/agenda/`
@@ -116,13 +116,13 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 
 ### T08 — Mensalidade da quadra via AbacatePay (nova)
 **Pastas:** `apps/api/src/modules/billing/`, `apps/web/features/assinatura/`
-- [ ] Pix avulso de 1 ou 3 meses pela API v2; preço definido no servidor
-- [ ] Webhook valida `X-Webhook-Secret` em tempo constante e o HMAC sobre o corpo bruto
-- [ ] Evento repetido ou fora de ordem libera **um** período por compra
-- [ ] Pagamento sem webhook é recuperado por consulta à AbacatePay
+- [x] Pix avulso de 1 ou 3 meses pela API v2; preço definido no servidor
+- [x] Webhook valida `X-Webhook-Secret` em tempo constante e o HMAC sobre o corpo bruto
+- [x] Evento repetido ou fora de ordem libera **um** período por compra
+- [x] Pagamento sem webhook é recuperado por consulta à AbacatePay
 - [ ] Renovar antes do fim soma ao prazo; aviso no painel antes de vencer
 - [ ] Vencida, a página para de aceitar pedidos, mas agenda e reservas continuam acessíveis
-- [ ] Segredos e query string do webhook não aparecem em log
+- [x] Segredos e query string do webhook não aparecem em log
 - [ ] Compra completa no modo teste, depois um Pix real pelo celular
 
 ### T09 — Oferta para quadras e páginas legais (nova)

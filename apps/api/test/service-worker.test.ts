@@ -71,6 +71,8 @@ describe("service worker", () => {
   it.each([
     "/api/health",
     "/api/public/arenas/arena-teste/foto.png",
+    "/painel",
+    "/painel/cadastro?passo=precos",
     "/q",
     "/q/arena-teste",
     "/q/arena-teste/logo.png",

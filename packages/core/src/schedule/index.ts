@@ -21,6 +21,16 @@ export { availableStarts, canBook } from "./availability";
 export type { AvailabilityContext, AvailableStart } from "./availability";
 export { bookingPriceCents, unpricedOpeningHours } from "./price";
 export { BLOCK_MINUTES, bookingBlocks } from "./blocks";
+export {
+  groupOpeningHours,
+  openingHoursFromGroups,
+  overlappingDays,
+  pricePlanFromRules,
+  priceRulesFromPlan,
+  weeklyPrices,
+} from "./plan";
+export type { DayPrices, HoursGroup, PriceException, PricePlan } from "./plan";
+export { formatDate, formatTime, formatWeekdays } from "./labels";
 export { weeklyOccurrences } from "./weekly";
 export type { WeeklyOccurrence } from "./weekly";
 export {
