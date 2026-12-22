@@ -42,9 +42,14 @@ export const openingHours = z
   .max(MAX_RANGES)
   .superRefine(checkedBy(checkOpeningHours));
 
+/** R$ 4 mil: mesmo por 24 horas, a reserva mais longa, o total cabe em `cents`. */
+const centsPerHour = cents.max(400_000, {
+  error: "O valor por hora vai até R$ 4.000. Confira os zeros.",
+});
+
 /** Tabela de preços da semana, substituída por inteiro. */
 export const priceRules = z
-  .array(z.strictObject({ ...weeklyRange, centsPerHour: cents }))
+  .array(z.strictObject({ ...weeklyRange, centsPerHour }))
   .max(MAX_RANGES)
   .superRefine(checkedBy(checkPriceRules));
 
