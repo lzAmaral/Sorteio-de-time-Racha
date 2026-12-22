@@ -17,13 +17,46 @@ export async function findByToken(db: Db, token: string): Promise<Booking> {
   return booking;
 }
 
+/** O jogo de uma reserva, para outro módulo. Quem reservou, valor e token ficam de fora. */
+export type BookedGame = Pick<
+  Booking,
+  "id" | "arenaId" | "courtId" | "status" | "startsAt" | "endsAt"
+>;
+
+/** O jogo do link da reserva ou, para quem já guardou, do ID dela. 404 se não existe. */
+export async function findGame(
+  db: Db,
+  by: { token: string } | { id: string },
+  now: number,
+): Promise<BookedGame> {
+  const where = "token" in by ? eq(bookings.token, by.token) : eq(bookings.id, by.id);
+  const booking = await db.select().from(bookings).where(where).get();
+  if (!booking) throw new ApiError("not_found");
+  const { id, arenaId, courtId, startsAt, endsAt } = booking;
+  return { id, arenaId, courtId, status: statusAt(booking, now), startsAt, endsAt };
+}
+
+type FindRachaToken = (db: Db, bookingId: string) => Promise<string | null>;
+let findRachaToken: FindRachaToken = async () => null;
+
+/**
+ * O módulo `rachas` depende deste, então este não pode importar o dele: seria um ciclo. Em
+ * vez disso, `rachas` entrega aqui, ao carregar, a função que acha o link da lista.
+ */
+export function provideRachaToken(find: FindRachaToken): void {
+  findRachaToken = find;
+}
+
 /** O que o link mostra. Campo a campo, para nome e telefone nunca irem junto. */
 export async function bookingByLink(
   db: Db,
   booking: Booking,
   now: number,
 ): Promise<BookingByLink> {
-  const place = await findBookingPlace(db, booking.arenaId, booking.courtId);
+  const [place, rachaToken] = await Promise.all([
+    findBookingPlace(db, booking.arenaId, booking.courtId),
+    findRachaToken(db, booking.id),
+  ]);
   if (!place) throw new ApiError("not_found");
   const { slug, name, address, whatsapp, cancellationPolicy, courtName } = place;
   const status = statusAt(booking, now);
@@ -39,8 +72,7 @@ export async function bookingByLink(
     expiresAt: hasDeadline ? booking.expiresAt : null,
     paid: booking.paidAt !== null,
     pix: pixOf(booking, status, place),
-    // A lista de presença é da T12, e a tabela, do módulo `rachas`.
-    rachaToken: null,
+    rachaToken,
   };
 }
 
