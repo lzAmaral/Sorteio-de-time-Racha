@@ -37,7 +37,10 @@ export const attendanceInput = z.strictObject({
   going: z.boolean(),
 });
 
-/** `:token` é o da reserva. Uma lista por reserva: criar de novo devolve a existente. */
+/**
+ * `:token` é o da reserva. Uma lista por reserva: criar de novo devolve a existente. Erros
+ * próprios: `invalid_transition`, se a reserva não está confirmada ou o jogo já acabou.
+ */
 export const createRacha = endpoint({
   method: "POST",
   path: "/api/public/bookings/:token/racha",
@@ -57,7 +60,10 @@ export const getRacha = endpoint({
   response: racha,
 });
 
-/** Uma resposta por aparelho: mandar de novo troca a anterior. Erros: `limit_reached`. */
+/**
+ * Uma resposta por aparelho: mandar de novo troca a anterior. Erros próprios:
+ * `limit_reached` e `invalid_transition`, se a reserva caiu ou o jogo já acabou.
+ */
 export const putAttendance = endpoint({
   method: "PUT",
   path: "/api/public/rachas/:token/attendance",
