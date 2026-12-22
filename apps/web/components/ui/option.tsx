@@ -2,8 +2,9 @@ import * as React from "react"
 import { cn } from "cn"
 
 /**
- * Escolha única em opções visíveis: dia, quadra, horário, duração, plano. É `radio`
- * nativo, então teclado, leitor de tela e formulário funcionam sem JavaScript.
+ * Escolha em opções visíveis: dia, quadra, horário, duração, plano. É `radio` nativo (ou
+ * `checkbox`, com `multiple`), então teclado, leitor de tela e formulário funcionam sem
+ * JavaScript.
  */
 function OptionGroup({
   legend,
@@ -46,11 +47,15 @@ function OptionGroup({
   )
 }
 
-/** `description` é a segunda linha: o preço do horário, o dia do mês. */
+/**
+ * `description` é a segunda linha: o preço do horário, o dia do mês. `multiple` deixa marcar
+ * mais de uma, como os dias da semana em que a quadra abre.
+ */
 function Option({
   className,
   children,
   description,
+  multiple = false,
   ...props
 }: Omit<React.ComponentProps<"input">, "type"> & {
   description?: React.ReactNode
@@ -64,7 +69,7 @@ function Option({
       )}
     >
       <input
-        type="radio"
+        type={multiple ? "checkbox" : "radio"}
         className="absolute inset-0 size-full cursor-[inherit] appearance-none outline-none"
         {...props}
       />

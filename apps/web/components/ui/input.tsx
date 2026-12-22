@@ -1,10 +1,10 @@
 import * as React from "react"
-import { Input as InputPrimitive } from "@base-ui/react/input"
 import { cn } from "cn"
 
+/** `<input>` nativo, como o `textarea`: o do Base UI levaria mais 2 KB para o sorteio. */
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
-    <InputPrimitive
+    <input
       type={type}
       data-slot="input"
       className={cn(
