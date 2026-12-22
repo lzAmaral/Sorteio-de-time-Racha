@@ -1,0 +1,44 @@
+import { weekdayOf } from "./time";
+import type { Weekday } from "./types";
+
+const SHORT = ["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."] as const;
+const LONG = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"] as const;
+
+/** De segunda a domingo, para "sáb. e dom." saírem juntos. */
+const WEEK: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0];
+
+/** "18:00" → "18h", "19:30" → "19h30". */
+export function formatTime(time: string): string {
+  const [hour, minute] = time.split(":");
+  return `${Number(hour)}h${minute === "00" ? "" : minute}`;
+}
+
+/** "2026-12-23" → "qua., 23/12". */
+export function formatDate(date: string): string {
+  const [, month, day] = date.split("-");
+  return `${SHORT[weekdayOf(date)]}, ${day}/${month}`;
+}
+
+/**
+ * Dias da semana como se fala: "todos os dias", "seg. a sex.", "sáb. e dom.", "sábado". De
+ * três dias seguidos em diante vira intervalo.
+ */
+export function formatWeekdays(weekdays: readonly Weekday[]): string {
+  const days = WEEK.filter((weekday) => weekdays.includes(weekday));
+  if (days.length === 7) return "todos os dias";
+  if (days.length === 1) return LONG[days[0]!];
+
+  const runs: Weekday[][] = [];
+  for (const day of days) {
+    const run = runs.at(-1);
+    if (run && WEEK.indexOf(day) === WEEK.indexOf(run.at(-1)!) + 1) run.push(day);
+    else runs.push([day]);
+  }
+  const names = runs.flatMap((run) =>
+    run.length >= 3
+      ? [`${SHORT[run[0]!]} a ${SHORT[run.at(-1)!]}`]
+      : run.map((day) => SHORT[day]),
+  );
+  const last = names.pop() ?? "";
+  return names.length > 0 ? `${names.join(", ")} e ${last}` : last;
+}

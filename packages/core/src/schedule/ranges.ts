@@ -107,7 +107,7 @@ export function parseGridTime(time: string): number {
 }
 
 /** Minutos desde a meia-noite do dia da faixa; `end` passa de 24h se virar o dia. */
-function parseRange({ weekday, start, end }: WeeklyRange): { start: number; end: number } {
+export function parseRange({ weekday, start, end }: WeeklyRange): { start: number; end: number } {
   if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) {
     throw new ScheduleError("dia-invalido");
   }
