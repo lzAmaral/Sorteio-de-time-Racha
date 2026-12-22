@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addDays,
+  bookingPriceCents,
   localDayInterval,
   localToUtc,
   utcToLocal,
@@ -69,6 +70,36 @@ describe("conversão local ↔ UTC", () => {
     expectCode(() => at("2026-12-25 7:00"), "hora-invalida");
     expectCode(() => at("2026-12-25 10:00", "Brasil/Lugar"), "fuso-invalido");
     expectCode(() => utcToLocal(NaN), "instante-invalido");
+  });
+});
+
+describe("conversões repetidas", () => {
+  afterEach(() => void vi.restoreAllMocks());
+
+  it("o preço de cada horário de um dia não refaz a conversão, que é a parte cara", () => {
+    const convert = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+    const priceRules = ([0, 1, 2, 3, 4, 5, 6] as const).flatMap((weekday) => [
+      { weekday, start: "00:00", end: "18:00", centsPerHour: 8_000 },
+      { weekday, start: "18:00", end: "00:00", centsPerHour: 12_000 },
+    ]);
+    const midnight = at("2027-05-12 00:00");
+    for (let block = 0; block < 48; block++) {
+      const startsAt = midnight + block * 30 * 60_000;
+      bookingPriceCents({ priceRules, startsAt, durationMinutes: 60 });
+    }
+    // Sem reaproveitar seriam mais de 800.
+    expect(convert.mock.calls.length).toBeLessThan(100);
+  });
+
+  it("continuam certas depois de milhares de instantes, sem misturar fusos", () => {
+    const start = utc("2027-06-01T00:00:00Z");
+    const shifted = (instant: number, hours: number) =>
+      new Date(instant - hours * 3_600_000).toISOString().slice(11, 16);
+    for (let i = 0; i < 5_000; i++) {
+      const instant = start + (i % 3_000) * 30 * 60_000;
+      expect(utcToLocal(instant).time).toBe(shifted(instant, 3));
+      expect(utcToLocal(instant, "America/Manaus").time).toBe(shifted(instant, 4));
+    }
   });
 });
 

@@ -117,11 +117,15 @@ function offsetAt(instant: number, timeZone: string): number {
 }
 
 function wallAt(instant: number, timeZone: string): number {
+  const key = `${timeZone} ${instant}`;
+  const known = walls.get(key);
+  if (known !== undefined) return known;
+
   const parts: Record<string, number> = {};
   for (const { type, value } of formatterFor(timeZone).formatToParts(instant)) {
     parts[type] = Number(value);
   }
-  return Date.UTC(
+  const wall = Date.UTC(
     parts.year!,
     parts.month! - 1,
     parts.day!,
@@ -129,7 +133,16 @@ function wallAt(instant: number, timeZone: string): number {
     parts.minute!,
     parts.second!,
   );
+  if (walls.size >= MAX_WALLS) walls.clear();
+  walls.set(key, wall);
+  return wall;
 }
+
+// Calcular o preço de cada horário de um dia converte os mesmos poucos instantes centenas de
+// vezes, e essa conversão é quase todo o custo. O cache não muda resultado.
+const walls = new Map<string, number>();
+/** Vários dias de horários; o teto só evita crescer sem fim em um processo longo. */
+const MAX_WALLS = 2_000;
 
 // Criar um DateTimeFormat custa muito mais que usá-lo; o cache não muda resultado.
 const formatters = new Map<string, Intl.DateTimeFormat>();
