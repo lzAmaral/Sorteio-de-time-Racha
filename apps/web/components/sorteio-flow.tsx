@@ -191,7 +191,7 @@ export function SorteioFlow() {
     clearSwapState();
     // Reservas ficam fora do sorteio (issue #5) — só aparecem no resultado.
     setTeams(drawTeams(splitReserves(players).active, { teamCount, mode }));
-    setStep("resultado");
+    goTo("resultado");
     setCopied(false);
   }
 
@@ -232,6 +232,15 @@ export function SorteioFlow() {
     setBlockedId(null);
     setCopied(false);
     flashMessage("Trocado!");
+  }
+
+  /**
+   * Cada etapa começa do topo. A lista é mais alta que as outras telas: sem isso, quem toca
+   * em "Continuar" cai no meio das perguntas frequentes.
+   */
+  function goTo(next: Step) {
+    setStep(next);
+    window.scrollTo(0, 0);
   }
 
   async function copyResult() {
@@ -432,7 +441,7 @@ export function SorteioFlow() {
             size="lg"
             className="h-11 w-full text-[15px]"
             disabled={activePlayers.length < 4}
-            onClick={() => setStep("config")}
+            onClick={() => goTo("config")}
           >
             Continuar
             <ArrowRight data-icon="inline-end" />
@@ -508,7 +517,7 @@ export function SorteioFlow() {
           <Button size="lg" className="h-11 w-full text-[15px]" onClick={sortear}>
             Sortear times
           </Button>
-          <Button variant="ghost" onClick={() => setStep("lista")}>
+          <Button variant="ghost" onClick={() => goTo("lista")}>
             <ArrowLeft data-icon="inline-start" />
             Voltar pra lista
           </Button>
@@ -636,7 +645,7 @@ export function SorteioFlow() {
                   className="mt-3 w-full"
                   onClick={() => {
                     clearSwapState();
-                    setStep("lista");
+                    goTo("lista");
                   }}
                 >
                   <ArrowLeft data-icon="inline-start" />
@@ -728,7 +737,7 @@ export function SorteioFlow() {
             variant="ghost"
             onClick={() => {
               clearSwapState();
-              setStep("config");
+              goTo("config");
             }}
           >
             <ArrowLeft data-icon="inline-start" />
