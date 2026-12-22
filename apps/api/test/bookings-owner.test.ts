@@ -538,6 +538,25 @@ describe("horário fixo", () => {
     expect(await db.select().from(bookings)).toHaveLength(53);
   });
 
+  it("o segundo toque não vê as datas do primeiro como conflito", async () => {
+    const data = input();
+    const { DB } = server.env;
+    // O primeiro envio termina logo antes de o segundo ler a ocupação da quadra.
+    const prepare = (query: string) => {
+      const statement = DB.prepare(query);
+      if (!query.includes('"ends_at" > ?')) return statement;
+      const raw = async (values: unknown[]) => {
+        await post(data);
+        return statement.bind(...values).raw();
+      };
+      return { bind: (...values: unknown[]) => ({ raw: () => raw(values) }) };
+    };
+    const batch: D1Database["batch"] = (statements) => DB.batch(statements);
+    const env = { ...server.env, DB: { prepare, batch } as unknown as D1Database };
+    expect((await post(data, env)).body).toMatchObject({ created: true, occurrences: year });
+    expect(await db.select().from(recurringBookings)).toHaveLength(1);
+  });
+
   it("perde a disputa por uma data e responde com o conflito de agora", async () => {
     const compete = () => request({ startsAt: at(week(7), "19:00") });
     const lost = await post(input(), envWith(6, compete));
