@@ -21,7 +21,12 @@ import {
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src";
-import { confirmBooking, occupySlots, releaseSlots } from "../src/modules/bookings/slots";
+import {
+  confirmBooking,
+  MAX_PENDING,
+  occupySlots,
+  releaseSlots,
+} from "../src/modules/bookings/slots";
 import { seedArena } from "./support/seed";
 import { startWorker } from "./support/worker";
 import type { TestWorker } from "./support/worker";
@@ -46,7 +51,11 @@ beforeAll(async () => {
 
 afterAll(() => server.close());
 
-beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NOW }));
+beforeEach(async () => {
+  // Os testes usam o mesmo telefone e a mesma hora: sem limpar, um gastaria o limite do outro.
+  await db.delete(bookings);
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+});
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -470,6 +479,64 @@ describe("pedido de reserva", () => {
       ok: false,
       code: "request_expired",
     });
+  });
+});
+
+describe("limite de pedidos sem resposta", () => {
+  const nightOf = (day: number) => ({ startsAt: at(addDays(TODAY, day), "19:00") });
+  const pending = (arena: OpenArena, day: number, customerPhone?: string) =>
+    request(arena, { ...nightOf(day), ...(customerPhone && { customerPhone }) });
+
+  it("quem organiza dois rachas por semana pede duas semanas de uma vez", async () => {
+    const arena = await openArena();
+    for (const day of [1, 3, 8, 10]) expect((await pending(arena, day)).status).toBe(201);
+  });
+
+  it("o telefone no limite recebe 429 com o que fazer, digitado de qualquer jeito", async () => {
+    const arena = await openArena();
+    const first = await book(arena, nightOf(1));
+    for (const day of [2, 3, 4]) await book(arena, nightOf(day));
+    const refused = errorOf("too_many_pending", expect.stringMatching(/^Esse telefone.*WhatsApp/));
+    expect(refused.status).toBe(429);
+    for (const phone of ["(11) 91234-5678", "+55 11 91234 5678", "11912345678"]) {
+      expect(await pending(arena, 5, phone)).toEqual(refused);
+    }
+    expect((await pending(arena, 5, "11 91234-5679")).status).toBe(201);
+    expect(await rowsOf(arena)).toHaveLength(5);
+
+    // Cancelar um pelo link abre a vaga.
+    await cancel(first.token);
+    expect((await pending(arena, 6)).status).toBe(201);
+  });
+
+  it("não conta quantos pedidos o telefone tem, nem onde", async () => {
+    const [arena, other] = [await openArena(), await openArena()];
+    for (const day of [1, 2, 3, 4]) await book(arena, nightOf(day));
+    for (const day of [1, 2]) await book(other, nightOf(day));
+    const here = await pending(arena, 5);
+    expect(await pending(other, 5)).toEqual(here);
+    expect(JSON.stringify(here.body)).not.toMatch(/\d/);
+  });
+
+  it("a quadra no limite manda para o WhatsApp, e volta quando os pedidos vencem", async () => {
+    const arena = await openArena({ holdMinutes: 60 });
+    const phoneOf = (i: number) => `11 9${String(i).padStart(8, "0")}`;
+    for (let i = 0; i < MAX_PENDING.arena; i++) {
+      expect((await pending(arena, i + 1, phoneOf(i))).status).toBe(201);
+    }
+    expect(await pending(arena, 50, phoneOf(99))).toEqual(
+      errorOf("too_many_pending", expect.stringMatching(/^Essa quadra.*WhatsApp/)),
+    );
+    vi.setSystemTime(NOW + HOUR);
+    expect((await pending(arena, 50, phoneOf(99))).status).toBe(201);
+  });
+
+  it("não aparece em quem repete o envio por causa da rede", async () => {
+    const arena = await openArena();
+    const inputs = [1, 2, 3, 4].map((day) => ({ requestId: crypto.randomUUID(), ...nightOf(day) }));
+    const first = [];
+    for (const input of inputs) first.push(await book(arena, input));
+    for (const [i, input] of inputs.entries()) expect(await book(arena, input)).toEqual(first[i]);
   });
 });
 
