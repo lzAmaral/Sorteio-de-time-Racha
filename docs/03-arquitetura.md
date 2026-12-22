@@ -70,7 +70,7 @@ texto colado ──parser──▶ Player[] ──(edição do usuário)──�
 
 ## Arquitetura alvo do desafio
 
-> Ainda não implementada. Tasks e ordem em [06-plano-desafio.md](06-plano-desafio.md);
+> Base pronta (T01 a T04); módulos entram nas próximas tasks. Ordem em [06-plano-desafio.md](06-plano-desafio.md);
 > motivos no [ADR-0008](decisoes/ADR-0008-monolito-modular.md).
 
 ```
@@ -93,7 +93,7 @@ packages/core      ◄── apps/web e apps/api (sem rede, sem banco)
 
 | Módulo | Responsabilidade | Tabelas |
 |---|---|---|
-| `identity` | Login do dono da quadra | tabelas do better-auth |
+| `identity` | Login do dono da quadra | tabelas do better-auth, incluindo `rate_limit` |
 | `arenas` | Quadras, funcionamento, preços e página pública | `arenas`, `courts`, `opening_hours`, `price_rules` |
 | `bookings` | Disponibilidade, reservas e horários fixos | `bookings`, `booking_slots`, `recurring_bookings` |
 | `rachas` | Lista de presença de uma reserva | `rachas`, `attendances` |
@@ -134,6 +134,15 @@ O Pix do **aluguel** pertence a `bookings` e usa a chave da quadra. O Pix da
 | `GET /api/billing/purchases/:id` | dono da compra | `billing` |
 | `POST /api/billing/webhook` | segredo + assinatura | `billing` |
 | `POST /api/events` | público, com limite | `events` |
+
+### Formatos dos contratos
+
+- **Instante:** milissegundos UTC. Data e hora locais (`AAAA-MM-DD`, `HH:MM`) só quando a
+  regra é do relógio da quadra. No desafio, todas usam o horário de Brasília.
+- **ID e token:** 25 caracteres aleatórios. Cabem no `txid` do Pix.
+- **`requestId`:** todo POST que cria algo leva um UUID, para repetir sem duplicar.
+- **Dono da compra:** `POST /api/billing/purchases` é conferido pelo `arenaId` do corpo.
+- **Banco:** cada módulo da API importa só `@racha/db/<módulo>`. O CI verifica.
 
 ### Regras que todo agente preserva
 
