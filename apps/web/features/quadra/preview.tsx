@@ -19,7 +19,7 @@ import { api, isApiError, messageOf } from "@/lib/api";
 import { ArenaPage, BookingSummary } from "./arena-page";
 import type { BookingChoice, Start } from "./arena-page";
 import { PanelGate, usePanel } from "./panel";
-import { ShareLink } from "./share-link";
+import { Published } from "./published";
 import { pendingSteps } from "./steps";
 
 /** Duas semanas mostram qualquer diferença entre os dias. A página de verdade vai mais longe. */
@@ -120,7 +120,7 @@ function PublishBar({
       onPublished();
       await setArena(published);
     } catch (error) {
-      if (isApiError(error, "subscription_required")) return router.push("/painel/assinatura");
+      if (isApiError(error, "subscription_required")) return router.push("/painel/assinatura?publicar");
       // O cadastro mudou em outro aparelho: com o de agora, o botão leva ao que falta.
       if (isApiError(error, "arena_incomplete")) reload();
       setFailure(error);
@@ -160,28 +160,6 @@ function PublishBar({
         </Button>
       )}
     </ActionBar>
-  );
-}
-
-function Published({ arena }: { arena: Arena }) {
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
-  return (
-    <main className="flex flex-1 flex-col justify-center gap-6 pb-16">
-      <div>
-        <h1 className="text-3xl leading-tight font-semibold tracking-tight">
-          Sua página está no ar
-        </h1>
-        <p className="mt-2 text-lg text-muted-foreground">
-          Mande o link para os seus clientes e coloque no perfil do Instagram.
-        </p>
-      </div>
-      <ShareLink arena={arena} />
-      <Link href="/painel" className={buttonVariants({ variant: "ghost", size: "lg" })}>
-        Ir para o início
-      </Link>
-    </main>
   );
 }
 
