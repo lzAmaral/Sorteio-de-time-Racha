@@ -28,6 +28,30 @@ export function paidPeriod({ paidAt, paidUntil, months }: PaidPeriodInput): Inte
   return { startsAt, endsAt: addMonths(startsAt, months) };
 }
 
+/** Com quantos dias de antecedência a quadra é avisada de que precisa renovar. */
+const RENEWAL_NOTICE_DAYS = 7;
+
+export interface SubscriptionStatus {
+  /** `nenhuma` é a quadra que nunca pagou. No instante do fim, já está `vencida`. */
+  status: "nenhuma" | "em-dia" | "vence-logo" | "vencida";
+  /**
+   * Dias do calendário de Brasília até o fim: 0 é hoje, 1 é amanhã, mesmo que faltem poucas
+   * horas. Zero quando não há período em dia.
+   */
+  daysLeft: number;
+}
+
+/** Situação da mensalidade a partir do fim do período pago. */
+export function subscriptionStatus(paidUntil: number | null, now: number): SubscriptionStatus {
+  if (paidUntil === null) return { status: "nenhuma", daysLeft: 0 };
+  if (paidUntil <= now) return { status: "vencida", daysLeft: 0 };
+  const daysLeft = (dayStart(paidUntil) - dayStart(now)) / (24 * 60 * MINUTE_MS);
+  return { status: daysLeft <= RENEWAL_NOTICE_DAYS ? "vence-logo" : "em-dia", daysLeft };
+}
+
+/** Meia-noite UTC da data de Brasília: subtrair duas dá dias inteiros. */
+const dayStart = (instant: number) => Date.parse(`${utcToLocal(instant).date}T00:00:00Z`);
+
 function addMonths(instant: number, months: number): number {
   const { date, time } = utcToLocal(instant);
   const [year, month, day] = date.split("-").map(Number) as [number, number, number];
