@@ -21,6 +21,7 @@ npm run typecheck    # tsc em todos os workspaces
 |---|---|
 | `packages/core` | Domínio puro (`parseList`, `drawTeams`, `formatWhatsApp`, `VESTS`). Zero dependências de runtime. |
 | `apps/web` | Next.js 15 (App Router) + Tailwind 4. Fluxo de 3 passos em `components/sorteio-flow.tsx`. |
+| `DESIGN.md` | Identidade visual e peças de UI. **Leia antes de criar ou mudar tela.** Guia com os estados em `/guia` (só em desenvolvimento). |
 | `docs/` | Fonte da verdade de produto/negócio. Leia antes de decidir qualquer coisa de escopo. |
 | `docs/06-plano-desafio.md` | **Plano vigente até 21/01/2027:** tasks, pastas permitidas, dependências e aceite. |
 | `docs/05-roadmap.md` | Estado das fases. **Atualize os checkboxes ao concluir entregas.** |

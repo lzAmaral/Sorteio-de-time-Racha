@@ -19,7 +19,7 @@
  * SW, suba o CACHE_VERSION.
  */
 
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 const SHELL_CACHE = `racha-shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `racha-assets-${CACHE_VERSION}`;
 const CURRENT_CACHES = [SHELL_CACHE, ASSET_CACHE];

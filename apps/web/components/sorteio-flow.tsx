@@ -343,21 +343,23 @@ export function SorteioFlow() {
                       className="flex items-center gap-1.5 py-1.5"
                     >
                       <Button
-                        variant={p.isGoalkeeper ? "default" : "ghost"}
+                        variant={p.isGoalkeeper ? "selected" : "ghost"}
                         size="icon-sm"
+                        className="size-7"
                         aria-label={`${p.name}: alternar goleiro`}
                         onClick={() =>
                           updatePlayer(p.id, { isGoalkeeper: !p.isGoalkeeper })
                         }
                       >
                         <Hand
-                          className={cn(!p.isGoalkeeper && "stroke-zinc-400")}
+                          className={cn(!p.isGoalkeeper && "stroke-placeholder")}
                         />
                       </Button>
                       {/* Um toque aqui promove/rebaixa reserva (issue #5). */}
                       <Button
-                        variant={p.isReserve ? "default" : "ghost"}
+                        variant={p.isReserve ? "selected" : "ghost"}
                         size="icon-sm"
+                        className="size-7"
                         aria-label={
                           p.isReserve
                             ? `${p.name}: promover a titular`
@@ -369,7 +371,7 @@ export function SorteioFlow() {
                         }
                       >
                         <Clock
-                          className={cn(!p.isReserve && "stroke-zinc-400")}
+                          className={cn(!p.isReserve && "stroke-placeholder")}
                         />
                       </Button>
                       <span
@@ -390,7 +392,7 @@ export function SorteioFlow() {
                         variant="ghost"
                         size="icon-sm"
                         aria-label={`Remover ${p.name}`}
-                        className="text-zinc-400 hover:text-destructive"
+                        className="size-7 text-placeholder hover:text-destructive"
                         onClick={() =>
                           setPlayers((cur) => cur.filter((x) => x.id !== p.id))
                         }
@@ -559,9 +561,9 @@ export function SorteioFlow() {
                           className={cn(
                             "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm transition-colors",
                             isSelected &&
-                              "bg-primary/5 ring-2 ring-primary ring-inset",
+                              "bg-muted ring-2 ring-selected ring-inset",
                             isBlocked &&
-                              "animate-shake bg-destructive/10 ring-1 ring-destructive ring-inset",
+                              "animate-shake bg-destructive-bg ring-1 ring-destructive ring-inset",
                             !isSelected && !isBlocked && "hover:bg-muted",
                             unavailable && !isBlocked && "opacity-40",
                           )}
@@ -579,7 +581,7 @@ export function SorteioFlow() {
                           {isSelected && (
                             <ArrowLeftRight
                               className={cn(
-                                "size-3.5 text-primary",
+                                "size-3.5 text-foreground",
                                 !p.isGoalkeeper && "ml-auto",
                               )}
                             />
@@ -649,8 +651,8 @@ export function SorteioFlow() {
               className={cn(
                 "sticky bottom-2 z-10 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs shadow-sm backdrop-blur",
                 blockedId
-                  ? "border-destructive/40 bg-destructive/10 text-destructive"
-                  : "border-primary/30 bg-primary/5 text-foreground",
+                  ? "border-destructive/40 bg-destructive-bg text-destructive"
+                  : "border-input bg-background text-foreground",
               )}
               role="status"
               aria-live="polite"
@@ -710,8 +712,8 @@ export function SorteioFlow() {
               target="_blank"
               rel="noopener noreferrer"
               className={cn(
-                buttonVariants({ size: "lg" }),
-                "h-11 bg-[#1daa61] text-white hover:bg-[#1daa61]/90",
+                buttonVariants({ variant: "whatsapp", size: "lg" }),
+                "h-11 px-3",
               )}
             >
               <MessageCircle data-icon="inline-start" />
@@ -755,9 +757,9 @@ function StepNav({ current }: { current: number }) {
               className={cn(
                 "flex size-5 items-center justify-center rounded-full text-[11px] tabular-nums",
                 i < current
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-selected text-selected-foreground"
                   : i === current
-                    ? "border border-primary text-foreground"
+                    ? "border border-selected text-foreground"
                     : "border border-border",
               )}
             >
@@ -803,7 +805,7 @@ function ModeOption({
       className={cn(
         "flex flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors",
         active
-          ? "border-primary bg-primary/5 ring-1 ring-primary"
+          ? "border-selected bg-muted ring-1 ring-selected"
           : "border-border hover:bg-muted",
       )}
     >

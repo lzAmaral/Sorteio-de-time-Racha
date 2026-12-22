@@ -35,6 +35,30 @@ dinheiro. Datas "qua., 23/12", horas "19h30", valores "R$ 120,00".
 - **Onde vai o laranja:** a ação principal da tela e a marca. Uma vez por tela.
 - **Letra:** Geist, já em uso, com números alinhados em horários e preços.
 
+## Peças
+Veja todas com seus estados em `http://localhost:3000/guia` (`npm run dev`). O guia não vai para o
+site publicado. Cor sempre por papel (`bg-primary`, `text-link`), nunca `zinc-400` ou `#hex` na tela.
+Os papéis estão em `apps/web/app/globals.css`; as peças, em `apps/web/components/ui/`.
+
+| Peça | Quando usar |
+|---|---|
+| `button` | Laranja (`default`) uma vez por tela. `whatsapp` no lugar dele quando a ação abre o WhatsApp. `selected` para ligado. `loading` ao enviar |
+| `option` | Escolher um entre poucos: dia, quadra, horário, duração, plano |
+| `action-bar` | Resumo e ação principal presos embaixo |
+| `field`, `input`, `textarea` | Todo campo, com rótulo visível e erro que diz como corrigir |
+| `badge` | Situação: `success`, `pending`, `destructive`, sempre com palavra |
+| `drawer` | Decisão rápida sem sair da tela. Carregar sob demanda na página pública |
+| `toast` | Só no painel, para o que dá para desfazer |
+| `card` | Agrupar no painel e no sorteio. Não pôr um dentro do outro |
+
+**Como as peças reagem**
+- **Escolhido** é preto. Laranja é ação, nunca seleção.
+- **Passar o mouse** escurece só a borda ou um tom do fundo, menos que o escolhido.
+- **Foco** aparece só pelo teclado: anel preto.
+- **Desativado** fica cinza e legível, não transparente.
+- **Enviando** trava o botão, mantém tamanho e mostra o giro. Troque o texto ("Enviando pedido…").
+- Botão pequeno (`sm`, `icon-sm`) tem área de toque de 44 px: deixe 8 px livres em volta.
+
 ## Referências
 - **Nubank** — pegar: valor grande, uma decisão por tela, confirmação sem dúvida. Evitar:
   esconder ação importante em menu (assumido).
@@ -62,4 +86,6 @@ dinheiro. Datas "qua., 23/12", horas "19h30", valores "R$ 120,00".
 
 ## Perguntas abertas
 - O que evitar de cada referência (assumido acima).
+- Na lista de jogadores do sorteio, os botões e as estrelas têm menos de 44 px. Rever quando a
+  T12 mexer nessa tela.
 - Foto da quadra na página pública? Os contratos ainda não preveem imagem.

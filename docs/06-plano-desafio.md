@@ -53,34 +53,34 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 
 ### T01 — Publicar em um Worker (atualiza #1)
 **Pastas:** `apps/api/wrangler.jsonc`, `apps/api/src/index.ts`, `.github/workflows/`, `apps/web/public/sw.js`
-- [ ] Um Worker serve o `out/` do Next e responde `GET /api/health`
+- [x] Um Worker serve o `out/` do Next e responde `GET /api/health`
 - [ ] App abre em endereço provisório; deploy automático no push da `master`
-- [ ] `/q/qualquer-coisa` e `/r/qualquer-coisa` entregam suas páginas sem 404
-- [ ] Service worker nunca guarda `/api/*`, `/q/*` nem `/r/*`; `CACHE_VERSION` incrementada
-- [ ] Rollback testado e descrito no README
+- [x] `/q/qualquer-coisa` e `/r/qualquer-coisa` entregam suas páginas sem 404
+- [x] Service worker nunca guarda `/api/*`, `/q/*` nem `/r/*`; `CACHE_VERSION` incrementada
+- [x] Rollback testado e descrito no README
 
 ### T02 — Base: contratos, banco e esqueleto da API (parte da #9)
 **Pastas:** `packages/contracts/`, `packages/db/`, `apps/api/src/`, `package.json`, `.github/workflows/`
-- [ ] Schemas Zod de todas as rotas da [arquitetura](03-arquitetura.md#contratos-da-api)
-- [ ] Schema Drizzle completo e migration inicial aplicada em D1 local
-- [ ] Pasta e `index.ts` de cada módulo; rotas ainda não feitas respondem `501`
-- [ ] Ocupar e liberar `booking_slots` em transação, com teste de disputa pelo mesmo horário
-- [ ] Erro em formato único: `{ error: { code, message } }`
-- [ ] CI falha se um módulo importar arquivo interno de outro
-- [ ] `npm test` na raiz passa a rodar todos os workspaces
+- [x] Schemas Zod de todas as rotas da [arquitetura](03-arquitetura.md#contratos-da-api)
+- [x] Schema Drizzle completo e migration inicial aplicada em D1 local
+- [x] Pasta e `index.ts` de cada módulo; rotas ainda não feitas respondem `501`
+- [x] Ocupar e liberar `booking_slots` em transação, com teste de disputa pelo mesmo horário
+- [x] Erro em formato único: `{ error: { code, message } }`
+- [x] CI falha se um módulo importar arquivo interno de outro
+- [x] `npm test` na raiz passa a rodar todos os workspaces
 
 ### T03 — Regras de horário e preço no core (parte da #15)
 **Pastas:** `packages/core/src/schedule/`, `packages/core/test/schedule/`
-- [ ] Funcionamento + reservas → horários livres, em blocos de 30 minutos
-- [ ] Preço por dia e faixa; reserva que cruza duas faixas soma cada parte
-- [ ] Funcionamento que passa da meia-noite
-- [ ] Horário fixo semanal gera as próximas datas e aponta conflitos
-- [ ] Transições de estado inválidas são recusadas
+- [x] Funcionamento + reservas → horários livres, em blocos de 30 minutos
+- [x] Preço por dia e faixa; reserva que cruza duas faixas soma cada parte
+- [x] Funcionamento que passa da meia-noite
+- [x] Horário fixo semanal gera as próximas datas e aponta conflitos
+- [x] Transições de estado inválidas são recusadas
 
 ### T04 — Pix copia e cola no core (nova)
 **Pastas:** `packages/core/src/pix.ts`, `packages/core/test/pix.test.ts`
-- [ ] `buildPixCode({ key, name, city, amountCents })` gera BR Code com CRC16 correto
-- [ ] Testes com exemplo oficial do Banco Central, acentos, limites e chave inválida
+- [x] `buildPixCode({ key, name, city, amountCents })` gera BR Code com CRC16 correto
+- [x] Testes com exemplo oficial do Banco Central, acentos, limites e chave inválida
 - [ ] Código lido por pelo menos dois bancos reais antes de ir para venda
 
 ### T05 — Conta do dono e cadastro da quadra (parte das #9 e #15)
@@ -162,10 +162,10 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 
 ### T14 — Base de UI (nova; antes da T05)
 **Pastas:** `apps/web/package.json`, `package-lock.json`, `apps/web/components/ui/`, `apps/web/app/globals.css`, `DESIGN.md`
-- [ ] `DESIGN.md` aprovado pelo dono, com referências e o que evitar
-- [ ] Componentes e pacotes da [pesquisa de UI](pesquisa/04-bibliotecas-ui.md) instalados, com textos em português
-- [ ] Next atualizado para a última 15.5; `shadcn` em `devDependencies`
-- [ ] Sorteio sem mudança de comportamento; JavaScript da home não cresce
+- [x] `DESIGN.md` aprovado pelo dono, com referências e o que evitar
+- [x] Componentes e pacotes da [pesquisa de UI](pesquisa/04-bibliotecas-ui.md) instalados, com textos em português
+- [x] Next atualizado para a última 15.5; `shadcn` em `devDependencies`
+- [x] Sorteio sem mudança de comportamento; JavaScript da home não cresce
 
 ## Fora do desafio
 
