@@ -8,6 +8,7 @@
     "dev": "wrangler d1 migrations apply DB --local --force && wrangler dev",
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
     "boundaries": "node scripts/check-boundaries.mjs",
+    "funil": "node scripts/funnel.ts",
     "test": "vitest run",
     "test:build": "RACHA_SITE=build vitest run test/worker.test.ts",
     "typecheck": "tsc --noEmit"

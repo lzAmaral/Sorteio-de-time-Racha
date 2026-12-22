@@ -162,7 +162,10 @@ const errorOf = (code: contracts.ErrorCode) => ({
 
 const isOpen = ({ access }: Endpoint) => access === "public" || access === "signed";
 const pending = ENDPOINTS.filter(({ path }) => path !== "/api/health");
-const open = pending.filter(isOpen);
+/** As públicas que ainda respondem 501. */
+const open = pending.filter(
+  (endpoint) => isOpen(endpoint) && endpoint.path !== contracts.sendEvent.path,
+);
 const restricted = pending.filter((endpoint) => !isOpen(endpoint));
 const withOwner = restricted.filter(({ access }) => typeof access === "object");
 
