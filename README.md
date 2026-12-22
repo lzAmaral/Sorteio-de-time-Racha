@@ -80,6 +80,18 @@ depois de um rollback, o código antigo roda com o banco novo. Por isso, migrati
 acrescenta: para remover ou renomear, primeiro publique o código que não usa mais a coluna,
 e só depois a migration.
 
+### Funil do dia
+
+```bash
+npm run funil                          # hoje, no banco local do dev:api
+npm run funil -- 2027-01-05            # outro dia, no horário de Brasília
+npm run funil -- 2027-01-05 --remote   # banco de produção; exige `wrangler login`
+```
+
+Mostra quantas vezes cada evento aconteceu e de onde vieram as visitas. Só lê o banco. Para
+a origem aparecer, link divulgado leva `?utm_source=whatsapp`, `instagram`, `google` ou
+`indicacao`; sem isso, a visita do WhatsApp conta como "Direto".
+
 ## Voltando uma versão
 
 ```bash
