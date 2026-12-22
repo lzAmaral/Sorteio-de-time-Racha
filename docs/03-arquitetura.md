@@ -32,7 +32,9 @@ Sorteio-de-time-Racha/
 | Stack TS + Next.js + Tailwind | Padrão dos projetos polidos do nicho; um só idioma no monorepo | [ADR-0001](decisoes/ADR-0001-stack.md) |
 | Local-first, sem backend no MVP | Zero fricção e funciona na beira do campo; backend só na Fase 2 | [ADR-0002](decisoes/ADR-0002-local-first.md) |
 | Marca: VaiTerRacha | vaiterracha.app — decisão e alternativas | [ADR-0005](decisoes/ADR-0005-marca-vaiterracha.md) |
-| Infra: tudo Cloudflare | Pages + Workers + D1 + Durable Objects + better-auth | [ADR-0006](decisoes/ADR-0006-cloudflare.md) |
+| Infra: tudo Cloudflare | Workers + D1 + better-auth (Pages e Durable Objects revistos no ADR-0008) | [ADR-0006](decisoes/ADR-0006-cloudflare.md) |
+| Aluguel pelo celular | Mensalidade só da quadra; jogador nunca paga a plataforma | [ADR-0007](decisoes/ADR-0007-monetizar-no-desafio.md) |
+| Monólito modular | Um Worker, módulos por domínio, contratos explícitos | [ADR-0008](decisoes/ADR-0008-monolito-modular.md) |
 | Greedy + hill-climbing no sorteio | Ponto ótimo custo-benefício validado na pesquisa OSS | [ADR-0003](decisoes/ADR-0003-algoritmo.md) |
 | PWA com service worker manual | App de rota única e estático não justifica `next-pwa`/Workbox | [ADR-0004](decisoes/ADR-0004-pwa.md) |
 
@@ -66,12 +68,90 @@ texto colado ──parser──▶ Player[] ──(edição do usuário)──�
   `components/service-worker-registration.tsx`. Ícones gerados por `npm run icons`
   (`scripts/generate-icons.mjs`, sem dependências). Detalhes no [ADR-0004](decisoes/ADR-0004-pwa.md).
 
+## Arquitetura alvo do desafio
+
+> Ainda não implementada. Tasks e ordem em [06-plano-desafio.md](06-plano-desafio.md);
+> motivos no [ADR-0008](decisoes/ADR-0008-monolito-modular.md).
+
+```
+                    navegador (PWA)
+                          │ mesma origem
+               ┌──────────▼───────────┐
+               │ apps/api (um Worker) │── estáticos de apps/web
+               │ /api/*  /q/*  /r/*   │── AbacatePay (só a mensalidade)
+               └──────────┬───────────┘
+                     packages/db ── D1
+
+packages/contracts ◄── apps/web e apps/api
+packages/core      ◄── apps/web e apps/api (sem rede, sem banco)
+```
+
+**Direção das dependências:** `web → contracts, core` · `api → contracts, core, db` ·
+`core`, `contracts` e `db` não dependem dos apps. A web nunca importa `db`.
+
+### Módulos e donos dos dados
+
+| Módulo | Responsabilidade | Tabelas |
+|---|---|---|
+| `identity` | Login do dono da quadra | tabelas do better-auth |
+| `arenas` | Quadras, funcionamento, preços e página pública | `arenas`, `courts`, `opening_hours`, `price_rules` |
+| `bookings` | Disponibilidade, reservas e horários fixos | `bookings`, `booking_slots`, `recurring_bookings` |
+| `rachas` | Lista de presença de uma reserva | `rachas`, `attendances` |
+| `billing` | Mensalidade da quadra | `purchases`, `entitlements`, `webhook_events` |
+| `events` | Métricas sem dado pessoal | `usage_events` |
+
+O Pix do **aluguel** pertence a `bookings` e usa a chave da quadra. O Pix da
+**mensalidade** pertence a `billing` e é a nossa receita. Não compartilham código nem tabela.
+
+**Estados da reserva:** `solicitada → confirmada → concluida`, ou `recusada`, `cancelada` e
+`expirada`. `solicitada` segura o horário por tempo limitado; `recusada`, `cancelada` e
+`expirada` liberam os blocos.
+
+### Contratos da API
+
+| Rota | Acesso | Módulo |
+|---|---|---|
+| `GET /api/health` | público | — |
+| `/api/auth/*` | público | `identity` |
+| `GET, POST /api/arenas` | conta | `arenas` |
+| `GET, PATCH /api/arenas/:id` | dono da quadra | `arenas` |
+| `POST /api/arenas/:id/courts` | dono da quadra | `arenas` |
+| `PATCH, DELETE /api/courts/:id` | dono da quadra | `arenas` |
+| `POST /api/arenas/:id/publish` | dono + mensalidade ativa | `arenas` |
+| `GET /api/public/arenas/:slug` | público | `arenas` |
+| `GET /api/public/arenas/:slug/availability` | público | `bookings` |
+| `POST /api/public/arenas/:slug/bookings` | público, com limite | `bookings` |
+| `GET /api/public/bookings/:token` | quem tem o link | `bookings` |
+| `POST /api/public/bookings/:token/cancel` | quem tem o link | `bookings` |
+| `GET, POST /api/arenas/:id/bookings` | dono da quadra | `bookings` |
+| `PATCH /api/bookings/:id` | dono da quadra | `bookings` |
+| `POST /api/arenas/:id/recurring-bookings` | dono da quadra | `bookings` |
+| `DELETE /api/recurring-bookings/:id` | dono da quadra | `bookings` |
+| `POST /api/public/bookings/:token/racha` | quem reservou | `rachas` |
+| `GET /api/public/rachas/:token` | quem tem o link | `rachas` |
+| `PUT /api/public/rachas/:token/attendance` | quem tem o link + aparelho | `rachas` |
+| `POST /api/billing/purchases` | dono da quadra | `billing` |
+| `GET /api/billing/purchases/:id` | dono da compra | `billing` |
+| `POST /api/billing/webhook` | segredo + assinatura | `billing` |
+| `POST /api/events` | público, com limite | `events` |
+
+### Regras que todo agente preserva
+
+1. **Autorização em middleware**, com teste de acesso entre contas. O D1 não tem RLS.
+2. **Notas de jogador não saem do aparelho do organizador.** Nome e telefone de quem
+   reservou só aparecem para o dono da quadra. A disponibilidade pública mostra apenas
+   livre ou ocupado, com schema próprio.
+3. **Dinheiro em centavos inteiros; datas em UTC.** A tela mostra o horário de Brasília.
+4. **IDs e tokens aleatórios.** Nada sequencial em URL.
+5. **Toda escrita vinda de fora é idempotente.**
+6. **O sorteio funciona com a API fora do ar.**
+
 ## Evolução planejada (não construir antes da hora)
 
 | Fase | Mudança arquitetural |
 |---|---|
 | Fase 1 (polimento) | ✅ PWA (manifest + service worker); compartilhar como imagem (canvas/`html-to-image`), analytics de uso |
-| Fase 2 (grupos/contas) | Cloudflare Workers (API) + D1 (banco) + Durable Objects (realtime) + **better-auth** (ADR-0006); `@racha/core` permanece intacto; nasce `packages/db` com schema e acesso |
+| Fase 2 (grupos/contas) | Cloudflare Workers (API) + D1 (banco) + **better-auth** (ADR-0006 e ADR-0008); `@racha/core` permanece intacto; nasce `packages/db` com schema e acesso |
 | Fase 3 (arena B2B) | Novo app `apps/arena` (painel do dono de quadra) no mesmo monorepo, reusando core e db; cobrança Pix via PSP (ex.: Mercado Pago, Asaas) |
 | Fase 4 (marketplace) | Página pública de quadras + vagas avulsas; só então existe backend "de verdade" com jobs |
 

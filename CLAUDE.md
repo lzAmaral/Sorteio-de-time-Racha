@@ -22,6 +22,7 @@ npm run typecheck    # tsc em todos os workspaces
 | `packages/core` | Domínio puro (`parseList`, `drawTeams`, `formatWhatsApp`, `VESTS`). Zero dependências de runtime. |
 | `apps/web` | Next.js 15 (App Router) + Tailwind 4. Fluxo de 3 passos em `components/sorteio-flow.tsx`. |
 | `docs/` | Fonte da verdade de produto/negócio. Leia antes de decidir qualquer coisa de escopo. |
+| `docs/06-plano-desafio.md` | **Plano vigente até 21/01/2027:** tasks, pastas permitidas, dependências e aceite. |
 | `docs/05-roadmap.md` | Estado das fases. **Atualize os checkboxes ao concluir entregas.** |
 | Issues no GitHub | **Fonte das specs executáveis.** Cada task do roadmap é uma issue com escopo e critérios de aceite, agrupada por milestone (fase). Use `gh issue list --milestone "Fase 1 — Lançamento público"` para ver o que está pronto (`spec-pronta`). Ao trabalhar numa issue: branch própria, PR referenciando `Closes #N`, e só feche com os critérios de aceite cumpridos. |
 | `docs/decisoes/` | ADRs. Decisão arquitetural nova = novo ADR numerado; não contradiga um ADR aceito sem criar outro que o substitua. |
@@ -33,14 +34,17 @@ npm run typecheck    # tsc em todos os workspaces
    (testes usam `seededRng`).
 2. **Notas de jogador são privadas do organizador.** Nunca exibir skill no resultado
    compartilhado nem em tela de resultado. É princípio de produto, não detalhe.
-3. **Local-first (ADR-0002):** nada de backend, conta ou chamada de rede no MVP.
-   Persistência só em `localStorage` (`racha:notas`, `racha:config`).
+3. **Local-first (ADR-0002):** o sorteio funciona sem conta, sem rede e sem API, com
+   `localStorage` (`racha:notas`, `racha:config`). Backend só para o escopo do ADR-0007.
 4. **Parser é melhor-esforço:** nunca lançar erro com entrada bagunçada; formato novo de
    lista = novo caso de teste em `packages/core/test/parser.test.ts`.
 5. **Mobile-first:** o usuário está no celular, na beira da quadra, com 4G ruim.
    Qualquer feature nova precisa funcionar bem em tela de 360px.
 6. Antes de implementar feature de escopo novo, confira a fase no roadmap — não construir
    infraestrutura de fase futura antes da hora (critério: a fase anterior provou demanda).
+   Exceção: o que está no `docs/06-plano-desafio.md`.
+7. **Módulos (ADR-0008):** altere só as pastas da sua task. Web e API conversam apenas por
+   `packages/contracts`; um módulo não importa arquivo interno nem lê tabela de outro.
 
 ## Contexto de pesquisa (não rederive)
 

@@ -8,6 +8,9 @@
 > milestone (uma por fase): https://github.com/lzAmaral/Sorteio-de-time-Racha/issues
 > Issues com a label `spec-pronta` estão prontas para um agente pegar e executar.
 
+> **De 23/12/2026 a 21/01/2027 vale o [plano do desafio](06-plano-desafio.md)**, que
+> antecipa o aluguel pelo celular e a mensalidade da quadra ([ADR-0007](decisoes/ADR-0007-monetizar-no-desafio.md)).
+
 ## Fase 0 — MVP do Sorteio ✅ (estruturado em 18/11/2026)
 
 O produto da frase original: *"Cola a lista do grupo, define quantos times e pronto."*
@@ -23,7 +26,7 @@ O produto da frase original: *"Cola a lista do grupo, define quantos times e pro
 
 Meta: organizadores reais usando toda semana. Métrica: sorteios/semana, % compartilha.
 
-- [ ] Deploy (Vercel) + domínio próprio (decidir marca antes — ver [negócio](02-negocio.md))
+- [ ] Deploy (Cloudflare) + domínio próprio — #1
 - [x] PWA: manifest, ícone, offline (service worker) — "funciona na beira do campo"
 - [x] Compartilhar resultado como **imagem** (card em canvas + Web Share API) — #3
 - [x] Ajuste manual pós-sorteio (tap-tap para trocar jogador entre times)
@@ -36,7 +39,7 @@ Meta: organizadores reais usando toda semana. Métrica: sorteios/semana, % compa
 
 Meta: grupos ativos semanais. Gatilho: organizadores pedindo "salvar meu grupo".
 
-- [ ] Supabase: auth leve (magic link/WhatsApp OTP), grupos salvos
+- [ ] Contas e grupos salvos (Workers + D1 + better-auth) — #9
 - [ ] Presença ("joga hoje") com link para o grupo confirmar
 - [ ] Histórico de partidas + registro de placar
 - [ ] Rating evolutivo por resultados (Elo simplificado)
