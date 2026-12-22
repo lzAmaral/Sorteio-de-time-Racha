@@ -19,7 +19,7 @@ export {
 export { checkOpeningHours, checkPriceRules } from "./ranges";
 export { availableStarts, canBook } from "./availability";
 export type { AvailabilityContext, AvailableStart } from "./availability";
-export { bookingPriceCents } from "./price";
+export { bookingPriceCents, unpricedOpeningHours } from "./price";
 export { BLOCK_MINUTES, bookingBlocks } from "./blocks";
 export { weeklyOccurrences } from "./weekly";
 export type { WeeklyOccurrence } from "./weekly";
