@@ -103,7 +103,7 @@ describe("falha", () => {
 
   it.each([
     ["erro em inglês do better-auth", 500, { code: "FAILED", message: "Failed" }, "unexpected"],
-    ["limite do better-auth", 429, { message: "Too many requests" }, "rate_limited"],
+    ["limite fora do nosso formato", 429, { message: "Too many requests" }, "rate_limited"],
     ["página de login do Wi-Fi", 200, "<html>Entre no Wi-Fi</html>", "unexpected"],
     ["erro sem corpo", 502, "", "unexpected"],
     ["corpo nulo", 500, null, "unexpected"],

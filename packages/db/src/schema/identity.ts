@@ -78,14 +78,3 @@ export const verification = sqliteTable(
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)],
 );
-
-/**
- * Limite de tentativas de login (`rateLimit.storage: "database"`). O padrão do
- * better-auth é a memória, que no Worker não é compartilhada entre instâncias.
- */
-export const rateLimit = sqliteTable("rate_limit", {
-  id: text("id").primaryKey(),
-  key: text("key").notNull().unique(),
-  count: integer("count").notNull(),
-  lastRequest: integer("last_request").notNull(),
-});

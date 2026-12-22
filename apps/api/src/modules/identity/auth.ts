@@ -85,14 +85,11 @@ function createAuth(env: LoginEnv) {
         create: { before: async () => ({ data: { ipAddress: null, userAgent: null } }) },
       },
     },
-    rateLimit: {
-      enabled: true,
-      storage: "database",
-      // Lê um cookie assinado: contar cada leitura custaria mais que a própria leitura.
-      customRules: { "/get-session": false },
-    },
+    // Quem limita é o `RATE_LIMIT_LOGIN`, antes de chegar aqui. O do better-auth guardaria o
+    // IP no banco.
+    rateLimit: { enabled: false },
     advanced: {
-      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+      ipAddress: { disableIpTracking: true },
       // Já são o padrão, menos com NODE_ENV=test: assim os testes conferem o que vai ao ar.
       disableCSRFCheck: false,
       disableOriginCheck: false,

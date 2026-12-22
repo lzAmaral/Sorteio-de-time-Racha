@@ -15,6 +15,13 @@
       "when": 1797966323273,
       "tag": "0001_pedidos_pendentes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797967695235,
+      "tag": "0002_sem_rate_limit",
+      "breakpoints": true
     }
   ]
 }
