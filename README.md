@@ -18,18 +18,66 @@ colete pra cada time e o resultado pronto pra mandar no zap.
 
 ```bash
 npm install
-npm run dev       # http://localhost:3000
-npm test          # testes do domínio
-npm run build     # build de produção
+npm run dev       # só o site, em http://localhost:3000
+npm test          # testes do domínio e do Worker
+npm run typecheck
+npm run build     # gera o site estático em apps/web/out
 ```
 
-Requisitos: Node 20+ (repo usa npm workspaces).
+Para rodar como em produção, com site e API no mesmo endereço:
+
+```bash
+npm run build     # o Worker serve o site já gerado
+npm run dev:api   # http://localhost:8787, API em /api/health
+```
+
+Mudou algo em `apps/web`? Rode `npm run build` de novo. Mudança em `apps/api` recarrega
+sozinha.
+
+Requisitos: Node 22.19 ou mais novo (repo usa npm workspaces).
+
+## Publicando
+
+Um único Cloudflare Worker, `vaiterracha`, serve o site e a API
+([ADR-0008](docs/decisoes/ADR-0008-monolito-modular.md)). Todo push na `master` publica
+sozinho depois que o CI passa. Sem o segredo `CLOUDFLARE_API_TOKEN`, o job de deploy
+termina com um aviso e não publica nada.
+
+Configuração no GitHub, em **Settings → Secrets and variables → Actions**:
+
+| Nome | Tipo | Para quê |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | segredo | Token com a permissão **Edit Cloudflare Workers**, restrito a esta conta |
+| `CLOUDFLARE_ACCOUNT_ID` | segredo | ID da conta. Opcional se o token só enxerga uma |
+| `NEXT_PUBLIC_SITE_URL` | variável | Endereço público usado no link canônico e na prévia do WhatsApp. Sem ela, vale `https://vaiterracha.app` |
+
+Para publicar da sua máquina:
+
+```bash
+npm exec --workspace=@racha/api -- wrangler login   # só na primeira vez
+NEXT_PUBLIC_SITE_URL=https://endereco-publico npm run deploy
+```
+
+## Voltando uma versão
+
+```bash
+npm exec --workspace=@racha/api -- wrangler deployments list
+npm exec --workspace=@racha/api -- wrangler rollback <VERSION_ID> --message "motivo"
+curl https://endereco-publico/api/health   # "version" precisa ser o VERSION_ID escolhido
+```
+
+Pelo painel da Cloudflare: **Workers & Pages → vaiterracha → Deployments → ⋯ → Rollback**.
+
+- O próximo push na `master` publica o código atual de novo. Reverta também o commit com
+  problema (`git revert`).
+- O rollback troca código e site juntos, mas **não desfaz mudança no banco**.
 
 ## Estrutura
 
 ```
 packages/core   # domínio puro: parser da lista, sorteio equilibrado, formatação p/ WhatsApp
 apps/web        # Next.js 15 + Tailwind 4 — fluxo de 3 passos
+apps/api        # Cloudflare Worker (Hono): serve o site estático e a API
 docs/           # visão de produto, negócio, arquitetura, algoritmo, roadmap, ADRs e pesquisa
 ```
 
