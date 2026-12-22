@@ -27,7 +27,7 @@ export function StarRating({
               "size-4",
               star <= value
                 ? "fill-amber-400 stroke-amber-400"
-                : "fill-transparent stroke-zinc-300",
+                : "fill-transparent stroke-input",
             )}
           />
         </button>
