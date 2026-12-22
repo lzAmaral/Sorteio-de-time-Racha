@@ -1,5 +1,5 @@
-import { weekdayOf } from "./time";
-import type { Weekday } from "./types";
+import { addDays, utcToLocal, weekdayOf } from "./time";
+import type { Interval, Weekday } from "./types";
 
 const SHORT = ["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."] as const;
 const LONG = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"] as const;
@@ -17,6 +17,23 @@ export function formatTime(time: string): string {
 export function formatDate(date: string): string {
   const [, month, day] = date.split("-");
   return `${SHORT[weekdayOf(date)]}, ${day}/${month}`;
+}
+
+/** O mesmo, com "hoje" e "amanhã" no lugar da data: "hoje", "qua., 23/12". */
+export function formatDay(date: string, today: string): string {
+  if (date === today) return "hoje";
+  return date === addDays(today, 1) ? "amanhã" : formatDate(date);
+}
+
+/** Do início ao fim, no relógio da quadra: "19h às 20h30". */
+export function formatTimeRange({ startsAt, endsAt }: Interval, timeZone?: string): string {
+  const [start, end] = [startsAt, endsAt].map((at) => formatTime(utcToLocal(at, timeZone).time));
+  return `${start} às ${end}`;
+}
+
+/** "toda quarta", "todo sábado". */
+export function formatWeekly(weekday: Weekday): string {
+  return `${weekday === 0 || weekday === 6 ? "todo" : "toda"} ${LONG[weekday]}`;
 }
 
 /**
