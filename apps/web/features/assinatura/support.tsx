@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { MessageCircle } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -11,26 +12,26 @@ const SALES_WHATSAPP = process.env.NEXT_PUBLIC_SALES_WHATSAPP;
 export function Support({
   message,
   label,
+  otherwise,
   isMain = false,
 }: {
   message: string;
   label: string;
+  /** Texto para quando não há número. */
+  otherwise: string;
   /** É a ação principal da tela. */
   isMain?: boolean;
 }) {
-  if (!SALES_WHATSAPP) {
-    return <p className="font-medium">Fale com quem te apresentou o VaiTerRacha.</p>;
-  }
+  if (!SALES_WHATSAPP) return <p>{otherwise}</p>;
   return (
     <a
       href={`https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent(message)}`}
       target="_blank"
       rel="noopener"
-      className={buttonVariants({
-        variant: isMain ? "whatsapp" : "outline",
-        size: "lg",
-        className: "w-full",
-      })}
+      className={cn(
+        buttonVariants({ variant: isMain ? "whatsapp" : "outline", size: "lg" }),
+        "w-full",
+      )}
     >
       <MessageCircle /> {label}
     </a>

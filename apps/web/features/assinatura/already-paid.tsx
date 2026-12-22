@@ -29,7 +29,7 @@ export function AlreadyPaid({
 
   if (!isOpen) {
     return (
-      <Button variant="ghost" className="mt-4 -ml-4" onClick={check}>
+      <Button variant="link" className="mt-4 -ml-4 underline" onClick={check}>
         Já paguei e não mudou
       </Button>
     );
@@ -40,14 +40,15 @@ export function AlreadyPaid({
         {isChecking ? "Conferindo o pagamento…" : "O pagamento ainda não chegou"}
       </h2>
       <p>
-        O normal é levar segundos. Veja no banco se o Pix de {amount} foi concluído. Se foi, não
-        pague de novo: o prazo é liberado quando ele chegar, mesmo com esta tela fechada.
+        O normal é levar segundos. Se o banco mostra o Pix de {amount} como concluído, não pague de
+        novo: o prazo é liberado quando ele chegar, mesmo com esta tela fechada.
       </p>
       <Button size="lg" variant="outline" loading={isChecking} onClick={check}>
         {isChecking ? "Conferindo…" : "Conferir de novo"}
       </Button>
-      <p>Passou de 10 minutos? Mande o comprovante para a gente.</p>
+      <p className="font-medium">Passou de 10 minutos?</p>
       <Support
+        otherwise="Mostre o comprovante a quem te apresentou o VaiTerRacha."
         label="Mandar comprovante"
         message={`Oi! Paguei a mensalidade da ${arena.name} (${amount}, ${planName(plan)}) e ela ainda não foi liberada. Vou mandar o comprovante.`}
       />

@@ -38,6 +38,7 @@ export function PayBar({
         <Support
           isMain
           label="Falar no WhatsApp"
+          otherwise="Chame quem te apresentou o VaiTerRacha. Seu cadastro está salvo."
           message={`Oi! Quero assinar o VaiTerRacha para a ${arena.name}, por ${planName(plan)}.`}
         />
       )}

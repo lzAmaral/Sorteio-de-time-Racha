@@ -1,5 +1,6 @@
 import type { ArenaSummary } from "@racha/contracts";
 import { subscriptionStatus } from "@racha/core";
+import { cn } from "cn";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
@@ -31,7 +32,7 @@ export function RenewalNotice({
       </p>
       <Link
         href="/painel/assinatura"
-        className={buttonVariants({ variant: "outline", className: "mt-3 text-foreground" })}
+        className={cn(buttonVariants({ variant: "outline" }), "mt-3 text-foreground")}
       >
         Renovar mensalidade
       </Link>

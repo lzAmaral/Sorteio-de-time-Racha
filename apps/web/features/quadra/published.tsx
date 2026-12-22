@@ -26,7 +26,7 @@ export function Published({
             <Badge variant="success">
               <Check /> Pagamento confirmado
             </Badge>
-            Paga até {paidUntil}
+            Mensalidade paga até {paidUntil}
           </p>
         )}
         <h1 className="text-3xl leading-tight font-semibold tracking-tight">

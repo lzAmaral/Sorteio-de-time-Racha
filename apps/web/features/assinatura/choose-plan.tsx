@@ -79,7 +79,7 @@ export function ChoosePlan({
         <p className="mt-4 text-muted-foreground">
           {isActive ? "Vai valer" : "Pagando hoje, vale"} até{" "}
           <span className="font-medium text-foreground tabular-nums">{formatDay(endsAt)}</span>. Não
-          renova sozinho{isActive ? "." : ", e renovar antes do fim soma ao prazo."}
+          renova sozinho{isActive ? "." : ". Se renovar antes do fim, o prazo soma."}
         </p>
       </main>
 

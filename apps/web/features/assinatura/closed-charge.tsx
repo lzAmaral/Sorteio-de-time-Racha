@@ -39,6 +39,7 @@ export function ClosedCharge({
           <div className="mt-6 grid gap-3">
             <p>Não esperava por isso?</p>
             <Support
+              otherwise="Fale com quem te apresentou o VaiTerRacha."
               label="Falar no WhatsApp"
               message={`Oi! O Pix da mensalidade da ${arena.name} (${amount}) foi devolvido e quero entender o motivo.`}
             />

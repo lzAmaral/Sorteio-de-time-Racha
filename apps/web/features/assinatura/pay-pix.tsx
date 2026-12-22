@@ -44,7 +44,7 @@ export function PayPix({
         <Badge variant="pending" className={purchase ? "" : "invisible"}>
           <Clock /> Esperando o pagamento
         </Badge>
-        <h1 className="mt-3 text-muted-foreground">Mensalidade por {planName(plan)}</h1>
+        <h1 className="mt-3 text-muted-foreground">Plano de {planName(plan)}</h1>
         <p className="text-5xl leading-14 font-semibold tracking-tight tabular-nums">
           {formatCents(PLANS[plan].amountCents)}
         </p>
@@ -80,15 +80,18 @@ export function PayPix({
           </Alert>
         )}
 
-        <ol className="mt-6 grid list-decimal gap-2 pl-5 marker:text-muted-foreground">
-          <li>Copie o código e abra o aplicativo do seu banco.</li>
-          <li>Escolha Pix copia e cola e confira o valor.</li>
-          <li>Pague e volte aqui: esta tela muda sozinha.</li>
-        </ol>
-        <p className="mt-4 text-sm text-muted-foreground">
-          Quem processa o Pix é a AbacatePay. No banco, o nome de quem recebe pode não ser
-          VaiTerRacha.
-        </p>
+        {(pixCode || error === undefined) && (
+          <div className="mt-6 grid gap-3">
+            <p>
+              No aplicativo do banco, escolha Pix copia e cola. Depois volte aqui: esta tela muda
+              sozinha quando o pagamento cair.
+            </p>
+            <p className="text-muted-foreground">
+              Confira o valor antes de pagar. Quem processa o Pix é a AbacatePay, e o nome de quem
+              recebe pode não ser VaiTerRacha.
+            </p>
+          </div>
+        )}
 
         <AlreadyPaid arena={arena} plan={plan} onCheck={onCheck} />
       </main>
@@ -123,7 +126,14 @@ function QrToggle({ pixCode }: { pixCode: string }) {
       >
         <QrCodeIcon /> {state === "open" ? "Esconder QR Code" : "Mostrar QR Code"}
       </Button>
-      {state === "open" && QrCode && <QrCode text={pixCode} />}
+      {state === "open" && QrCode && (
+        <figure>
+          <QrCode text={pixCode} />
+          <figcaption className="text-center text-balance text-muted-foreground">
+            Leia com o aplicativo do banco no outro aparelho.
+          </figcaption>
+        </figure>
+      )}
       {state === "failed" && (
         <Alert variant="destructive">
           Não deu para carregar o QR Code. Confira a internet e tente de novo, ou use o código.

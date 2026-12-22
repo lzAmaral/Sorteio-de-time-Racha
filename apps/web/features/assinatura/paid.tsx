@@ -61,8 +61,8 @@ export function Paid({
 
   if (isPublished) return <Published arena={arena} paidUntil={formatDay(paidUntil)} />;
   return (
-    <main role="status" className="flex flex-1 flex-col justify-center gap-6 pb-16">
-      <div>
+    <main className="flex flex-1 flex-col justify-center gap-6 pb-16">
+      <div role="status">
         <CircleCheck aria-hidden="true" className="size-12 text-success" />
         <h1 className="mt-4 text-3xl leading-tight font-semibold tracking-tight">
           Pagamento confirmado
@@ -81,7 +81,10 @@ export function Paid({
         <div className="grid gap-3">
           <p>
             Para publicar a página, falta completar:{" "}
-            <span className="font-medium">{missing.map((step) => STEP_NAME[step]).join(", ")}</span>.
+            <span className="font-medium">
+              {new Intl.ListFormat("pt-BR").format(missing.map((step) => STEP_NAME[step]))}
+            </span>
+            .
           </p>
           <Link
             href={`/painel/cadastro?passo=${missing[0]}`}
