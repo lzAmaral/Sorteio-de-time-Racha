@@ -1,53 +1,21 @@
-import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createTestHarness, experimental_readRawConfig } from "wrangler";
 import app from "../src/index";
 import { SECURITY_HEADERS } from "../src/security-headers";
+import { startWorker } from "./support/worker";
+import type { TestWorker } from "./support/worker";
 
 /**
- * Sobe o Worker de verdade (workerd), com o wrangler.jsonc de produção, e confere
- * o roteamento entre arquivos estáticos e código. Por padrão usa um site mínimo,
- * para não depender do build do Next; `npm run test:build` repete tudo com o site
- * gerado em apps/web/out.
+ * Confere o roteamento entre arquivos estáticos e código. Por padrão usa um site mínimo,
+ * para não depender do build do Next; `npm run test:build` repete tudo com o site gerado
+ * em apps/web/out.
  */
-const root = join(import.meta.dirname, "..");
-const configPath = join(root, "wrangler.jsonc");
-const useBuild = process.env.RACHA_SITE === "build";
-const site = useBuild
-  ? join(root, "../web/out")
-  : mkdtempSync(join(tmpdir(), "racha-site-"));
-
-const server = createTestHarness();
+let server: TestWorker;
 
 beforeAll(async () => {
-  if (!useBuild) {
-    cpSync(join(root, "test/fixtures/site"), site, { recursive: true });
-  }
-  execFileSync("node", [join(root, "scripts/generate-headers.mjs"), site]);
-
-  const { rawConfig } = experimental_readRawConfig({ config: configPath });
-  await server.update({
-    root,
-    workers: [
-      {
-        config: {
-          ...rawConfig,
-          build: undefined,
-          assets: { ...rawConfig.assets, directory: site },
-        },
-      },
-    ],
-  });
-  await server.listen();
+  server = await startWorker({ useBuild: process.env.RACHA_SITE === "build" });
 }, 60_000);
 
-afterAll(async () => {
-  await server.close();
-  if (!useBuild) rmSync(site, { recursive: true });
-});
+afterAll(() => server.close());
 
 /** O navegador manda este cabeçalho ao abrir uma página, e ele muda o roteamento. */
 const NAVIGATION = { headers: { "Sec-Fetch-Mode": "navigate" } };
