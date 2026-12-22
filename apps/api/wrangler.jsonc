@@ -24,13 +24,13 @@
     "run_worker_first": ["/api/*", "/q/*", "/r/*", "/reserva/*"]
   },
 
-  // Banco (ADR-0006). O ID só é preciso para publicar: sem ele, o banco local e o CI
-  // funcionam. Como criar o banco e obter o ID: README, "Banco de dados".
+  // Banco (ADR-0006). O ID não é segredo: só dá acesso com uma credencial da conta.
+  // O banco local e o CI não usam o remoto. Detalhes: README, "Banco de dados".
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "vaiterracha",
-      // "database_id": "ID mostrado pelo comando de criação",
+      "database_id": "6361fbff-e26f-4347-ae60-fe71e6655288",
       "migrations_dir": "../../packages/db/migrations"
     }
   ],

@@ -72,9 +72,8 @@ vez só:
 npm exec --workspace=@racha/api -- wrangler d1 create vaiterracha --location enam --update-config=false
 ```
 
-Copie o `database_id` que o comando mostrar para a linha comentada em `d1_databases`, no
-`apps/api/wrangler.jsonc`, e envie a mudança. O ID não é segredo. `enam` (leste dos EUA) é a região mais próxima: o D1 não roda na
-América do Sul.
+O banco `vaiterracha` já existe e o ID está em `apps/api/wrangler.jsonc`. Só repita o
+comando para usar outra conta, trocando o ID nesse arquivo.
 
 O deploy aplica as migrations **antes** de publicar o código. Por alguns instantes, e
 depois de um rollback, o código antigo roda com o banco novo. Por isso, migration só
