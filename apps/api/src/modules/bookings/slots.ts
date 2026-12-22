@@ -355,8 +355,8 @@ const isOverdue = (now: number) =>
 
 /**
  * Qual limite de `MAX_PENDING` um pedido novo encontraria: `'phone'`, `'arena'` ou nulo. Lê só
- * os pedidos no prazo, pelo índice `bookings_pending_idx`. Ele exige o estado escrito no
- * SQL: como parâmetro, o SQLite leria a tabela toda.
+ * os pedidos no prazo, pelo índice `bookings_pending_idx`: o estado vai escrito no SQL, igual
+ * ao do índice, para o SQLite poder usá-lo.
  */
 const limitReached = (
   { arenaId, customerPhone }: Pick<Booking, "arenaId" | "customerPhone">,
