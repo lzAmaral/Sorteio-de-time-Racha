@@ -3,7 +3,7 @@ import type { Db } from "@racha/db";
 import { usageEvents } from "@racha/db/schema";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src";
-import { recordEvent } from "../src/modules/events";
+import { MAX_CLIENT_EVENTS_PER_HOUR, recordEvent } from "../src/modules/events";
 import { startWorker } from "./support/worker";
 import type { TestWorker } from "./support/worker";
 
@@ -72,6 +72,50 @@ describe("POST /api/events", () => {
     expect(status).toBe(400);
     expect(body).toMatchObject({ error: { code: "invalid_input" } });
     expect(await saved()).toEqual([]);
+  });
+});
+
+describe("teto por hora", () => {
+  const HOUR = 60 * 60_000;
+  const NOW = Date.UTC(2027, 0, 5, 12);
+  const send = (id: string = crypto.randomUUID()) =>
+    app.request(
+      "/api/events",
+      {
+        method: "POST",
+        body: JSON.stringify({ requestId: id, name: "oferta_vista", origin: "direto" }),
+      },
+      server.env,
+    );
+  const count = async (name = "oferta_vista") =>
+    (await saved()).filter((row) => row.name === name).length;
+
+  it("acima dele, a visita não é gravada e a tela não recebe erro; na hora seguinte, volta", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    try {
+      await server.env.DB.prepare(
+        `with recursive n(i) as (select 1 union all select i + 1 from n where i < ?1)
+          insert into usage_events (id, name, origin, created_at)
+          select 'e' || i, 'oferta_vista', 'direto', ?2 from n`,
+      )
+        .bind(MAX_CLIENT_EVENTS_PER_HOUR - 1, NOW)
+        .run();
+      const statuses = (await Promise.all(Array.from({ length: 10 }, () => send()))).map(
+        ({ status }) => status,
+      );
+      expect(statuses).toEqual(Array(10).fill(200));
+      expect(await count()).toBe(MAX_CLIENT_EVENTS_PER_HOUR);
+
+      // O que o servidor registra não tem teto: conta venda e reserva de verdade.
+      await recordEvent(db, { name: "reserva_pedida", arenaId: newId() }, NOW);
+      expect(await count("reserva_pedida")).toBe(1);
+
+      vi.setSystemTime(NOW + HOUR);
+      await send();
+      expect(await count()).toBe(MAX_CLIENT_EVENTS_PER_HOUR + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

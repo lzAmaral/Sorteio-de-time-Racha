@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/index";
-import { SECURITY_HEADERS } from "../src/security-headers";
+import { API_CSP, SECURITY_HEADERS } from "../src/security-headers";
 import { startWorker } from "./support/worker";
 import type { TestWorker } from "./support/worker";
 
@@ -9,10 +12,12 @@ import type { TestWorker } from "./support/worker";
  * para não depender do build do Next; `npm run test:build` repete tudo com o site gerado
  * em apps/web/out.
  */
+const USE_BUILD = process.env.RACHA_SITE === "build";
+const SITE = join(import.meta.dirname, USE_BUILD ? "../../web/out" : "fixtures/site");
 let server: TestWorker;
 
 beforeAll(async () => {
-  server = await startWorker({ useBuild: process.env.RACHA_SITE === "build" });
+  server = await startWorker({ useBuild: USE_BUILD });
 }, 60_000);
 
 afterAll(() => server.close());
@@ -103,6 +108,77 @@ describe("cabeçalhos de segurança", () => {
       for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
         expect(headers.get(name), name).toBe(value);
       }
+      expect(headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    }
+  });
+
+  it("o endereço com token não passa inteiro para outro site", async () => {
+    for (const path of ["/reserva/abc", "/r/abc", "/api/public/bookings/abc"]) {
+      expect((await get(path)).headers.get("referrer-policy"), path).toBe(
+        "strict-origin-when-cross-origin",
+      );
+    }
+  });
+});
+
+describe("CSP", () => {
+  const cspOf = (headers: { get(name: string): string | null }) => {
+    const value = headers.get("content-security-policy")!;
+    // Duas políticas somadas viram uma lista com vírgula, e a página só faria o que as duas deixam.
+    expect(value).not.toContain(",");
+    return new Map(
+      value.split("; ").map((directive) => {
+        const [name, ...sources] = directive.split(" ");
+        return [name!, sources];
+      }),
+    );
+  };
+
+  /** Scripts que o navegador executaria a partir do HTML. */
+  const inlineScripts = (html: string) =>
+    [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+      .filter(([, attributes]) => !/src=|ld\+json/.test(attributes!))
+      .map(([, , code]) => `'sha256-${createHash("sha256").update(code!).digest("base64")}'`);
+
+  /** Todo HTML publicado, no endereço em que ele abre. */
+  const PAGES = readdirSync(SITE, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".html"))
+    .map((file) => `/${file.replace(/(^|\/)index\.html$|\.html$/, "$1")}`);
+
+  it.each([...PAGES, "/q/arena-teste", "/r/abc", "/reserva/abc", "/nao-existe", "/q/a/b"])(
+    "%s só executa os scripts do próprio build",
+    async (path) => {
+      for (const init of [undefined, NAVIGATION]) {
+        const { type, headers, body } = await get(path, init);
+        expect(type).toContain("text/html");
+        const csp = cspOf(headers);
+        const scripts = inlineScripts(body);
+        expect(scripts.length).toBeGreaterThan(0);
+        expect(csp.get("script-src")).toEqual(expect.arrayContaining(["'self'", ...scripts]));
+        for (const source of csp.get("script-src")!) {
+          expect(source).toMatch(/^'(self|sha256-[A-Za-z0-9+/]{43}=)'$/);
+        }
+        expect(csp.get("default-src")).toEqual(["'self'"]);
+        expect(csp.get("object-src")).toEqual(["'none'"]);
+        expect(csp.get("base-uri")).toEqual(["'none'"]);
+      }
+    },
+  );
+
+  it("cada página aceita só os scripts dela", async () => {
+    const [court, booking] = [await get("/q/arena-teste"), await get("/reserva/abc")];
+    const others = inlineScripts(booking.body).filter(
+      (hash) => !inlineScripts(court.body).includes(hash),
+    );
+    expect(others.length).toBeGreaterThan(0);
+    for (const hash of others) {
+      expect(cspOf(court.headers).get("script-src")).not.toContain(hash);
+    }
+  });
+
+  it("resposta da API não carrega nada", async () => {
+    for (const path of ["/api/health", "/api/nada"]) {
+      expect((await get(path)).headers.get("content-security-policy")).toBe(API_CSP);
     }
   });
 });
@@ -126,6 +202,12 @@ describe("falha inesperada", () => {
     expect(response.status).toBe(500);
     expect(await response.text()).not.toContain("assets fora");
     expect(response.headers.get("X-Frame-Options")).toBe("DENY");
+  });
+
+  it("página que chega sem CSP continua abrindo, mas não dentro de outro site", async () => {
+    const html = () => new Response("<!doctype html>", { headers: { "Content-Type": "text/html" } });
+    const response = await app.request("/q/arena-teste", {}, { ASSETS: { fetch: async () => html() } });
+    expect(response.headers.get("Content-Security-Policy")).toBe("frame-ancestors 'none'");
   });
 
   it("na API, usa o formato único de erro", async () => {

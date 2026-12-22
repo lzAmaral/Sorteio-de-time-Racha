@@ -19,6 +19,10 @@ import {
 } from "./common";
 import { endpoint } from "./endpoint";
 
+/** Por conta. Quem tem mais fala com a gente. */
+export const MAX_ARENAS = 5;
+
+/** Por arena. */
 export const MAX_COURTS = 5;
 
 /** Faixas por semana: 6 por dia cobre qualquer tabela de preço real. */
@@ -162,7 +166,7 @@ export const listArenas = endpoint({
   response: z.strictObject({ arenas: z.array(arenaSummary) }),
 });
 
-/** O servidor escolhe o `slug` a partir do nome; depois dá para trocar. */
+/** O servidor escolhe o `slug` a partir do nome; depois dá para trocar. Erros: `limit_reached`. */
 export const createArena = endpoint({
   method: "POST",
   path: "/api/arenas",

@@ -93,7 +93,7 @@ packages/core      ◄── apps/web e apps/api (sem rede, sem banco)
 
 | Módulo | Responsabilidade | Tabelas |
 |---|---|---|
-| `identity` | Login do dono da quadra | tabelas do better-auth, incluindo `rate_limit` |
+| `identity` | Login do dono da quadra | tabelas do better-auth |
 | `arenas` | Quadras, funcionamento, preços e página pública | `arenas`, `courts`, `opening_hours`, `price_rules` |
 | `bookings` | Disponibilidade, reservas e horários fixos | `bookings`, `booking_slots`, `recurring_bookings` |
 | `rachas` | Lista de presença de uma reserva | `rachas`, `attendances` |
@@ -112,6 +112,7 @@ O Pix do **aluguel** pertence a `bookings` e usa a chave da quadra. O Pix da
 | Rota | Acesso | Módulo |
 |---|---|---|
 | `GET /api/health` | público | — |
+| `GET /api/health/payments` (para o [monitor](operacao.md), fora do contrato) | público | — |
 | `/api/auth/*` | público | `identity` |
 | `GET, POST /api/arenas` | conta | `arenas` |
 | `GET, PATCH /api/arenas/:id` | dono da quadra | `arenas` |

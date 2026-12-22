@@ -334,13 +334,6 @@ describe("entrar com Google", () => {
     expect(status).toBeGreaterThanOrEqual(400);
     expect(body.url).toBeUndefined();
   });
-
-  it("limita as tentativas de um mesmo aparelho", async () => {
-    const statuses = [];
-    for (let i = 0; i < 4; i++) statuses.push((await start({}, {}, "10.9.9.9")).status);
-    expect(statuses).toEqual([200, 200, 200, 429]);
-    expect((await start()).status).toBe(200);
-  });
 });
 
 it("sair encerra a sessão", async () => {

@@ -3,12 +3,13 @@ import type { Hono } from "hono";
 import type { AppEnv } from "./env";
 import { requireAccount, requireOwner } from "./middleware/auth";
 import type { CurrentAccount } from "./middleware/auth";
+import { limitOf, rateLimit } from "./middleware/rate-limit";
 import { validateInput } from "./middleware/validate";
 import type { Route, RouteInput } from "./route";
 
 /**
- * Registra as rotas, todas com a mesma sequência: conta (401), entrada (400), dono (404),
- * código da rota e saída conferida pelo contrato.
+ * Registra as rotas, todas com a mesma sequência: limite por aparelho (429), conta (401),
+ * entrada (400), dono (404), código da rota e saída conferida pelo contrato.
  */
 export function registerRoutes(
   app: Hono<AppEnv>,
@@ -19,6 +20,7 @@ export function registerRoutes(
     app.on(
       endpoint.method,
       endpoint.path,
+      rateLimit(limitOf(endpoint)),
       requireAccount(endpoint.access, currentAccount),
       validateInput(endpoint),
       requireOwner(endpoint.access),

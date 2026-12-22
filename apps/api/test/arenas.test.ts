@@ -228,6 +228,21 @@ describe("arena", () => {
   });
 });
 
+it("a conta para em 5 arenas, mesmo com 20 cadastros simultâneos", async () => {
+  const inputs = Array.from({ length: 20 }, () => arenaInput());
+  const results = await Promise.all(
+    inputs.map((input) => call<Arena>("POST", "/api/arenas", input)),
+  );
+  // A conta já tem uma, do cenário.
+  expect(results.filter(({ status }) => status === 201)).toHaveLength(4);
+  expect(results.filter(({ status }) => status !== 201)).toEqual(
+    Array(16).fill(errorOf("limit_reached", "Cada conta pode ter até 5 páginas de quadra.")),
+  );
+  // No limite, repetir um envio que deu certo ainda devolve a arena dele.
+  const i = results.findIndex(({ status }) => status === 201);
+  expect(await call("POST", "/api/arenas", inputs[i])).toEqual(results[i]);
+});
+
 describe("quadra", () => {
   it("guarda funcionamento e preços, e a tabela maior que o limite de parâmetros do D1", async () => {
     const { id } = await create();

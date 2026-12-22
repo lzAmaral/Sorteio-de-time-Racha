@@ -1,15 +1,38 @@
 import { BILLING_PLANS } from "@racha/contracts";
 import type { BillingPlan, Purchase, PurchaseInput } from "@racha/contracts";
-import { newId } from "@racha/db";
+import { newId, selectRows } from "@racha/db";
 import type { Db } from "@racha/db";
-import { purchases } from "@racha/db/billing";
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte } from "drizzle-orm";
+import { entitlements, purchases, webhookEvents } from "@racha/db/billing";
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  min,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import { ApiError, logFailure } from "../../errors";
 import { recordEvent } from "../events";
 import { CHARGE_TTL_MS, chargeStatus, createCharge } from "./abacatepay";
 import type { AbacatePay } from "./abacatepay";
 import { arenaPaidUntil, releasePeriod, revokePeriod } from "./entitlements";
 import type { StoredPurchase } from "./entitlements";
+
+/** Códigos Pix que uma quadra pode ter esperando pagamento. Pago ou vencido abre vaga. */
+export const MAX_PENDING_PURCHASES = 5;
+
+/**
+ * Tempo em que uma compra ainda sem cobrança conta no limite: cobre a chamada em andamento.
+ * Depois disso a AbacatePay falhou, e a falha dela não pode impedir o dono de tentar de novo.
+ */
+const CREATING_MS = 60_000;
 
 /** Freio: no máximo uma consulta à AbacatePay por compra neste intervalo. */
 const CHECK_INTERVAL_MS = 15_000;
@@ -29,6 +52,9 @@ const OPEN: StoredPurchase["status"][] = ["pendente", "expirada"];
 /**
  * Compra um período. A compra é gravada antes da cobrança: se algo cair no meio, repetir
  * com a mesma `requestId` retoma do ponto em que parou, sem duplicar compra nem cobrança.
+ *
+ * O limite é conferido na própria gravação: compras simultâneas não passam juntas pela
+ * última vaga.
  */
 export async function buy(
   db: Db,
@@ -37,28 +63,56 @@ export async function buy(
   now: number,
 ): Promise<string> {
   const { months, amountCents } = BILLING_PLANS[plan];
+  const row: StoredPurchase = {
+    id: newId(),
+    arenaId,
+    requestId,
+    plan,
+    months,
+    amountCents,
+    status: "pendente",
+    chargeId: null,
+    pixCode: null,
+    expiresAt: now + CHARGE_TTL_MS,
+    paidAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  const pending = and(
+    eq(purchases.arenaId, arenaId),
+    eq(purchases.status, "pendente"),
+    gt(purchases.expiresAt, now),
+    or(isNotNull(purchases.chargeId), gt(purchases.createdAt, now - CREATING_MS)),
+  );
   const [, [purchase]] = await db.batch([
     db
       .insert(purchases)
-      .values({
-        id: newId(),
-        arenaId,
-        requestId,
-        plan,
-        months,
-        amountCents,
-        status: "pendente",
-        expiresAt: now + CHARGE_TTL_MS,
-        createdAt: now,
-        updatedAt: now,
-      })
+      .select(
+        selectRows(
+          purchases,
+          [row],
+          sql`(select count(*) from ${purchases} where ${pending}) < ${MAX_PENDING_PURCHASES}`,
+        ),
+      )
       .onConflictDoNothing({ target: [purchases.arenaId, purchases.requestId] }),
     db
       .select()
       .from(purchases)
       .where(and(eq(purchases.arenaId, arenaId), eq(purchases.requestId, requestId))),
   ]);
-  if (!purchase) throw new Error("Compra não gravada");
+  if (!purchase) {
+    const next = await db
+      .select({ at: min(purchases.expiresAt) })
+      .from(purchases)
+      .where(pending)
+      .get();
+    const seconds = Math.max(1, Math.ceil(((next?.at ?? now) - now) / 1000));
+    throw new ApiError(
+      "too_many_pending",
+      `Já há códigos Pix demais esperando pagamento. Pague um deles ou tente de novo em ${Math.ceil(seconds / 60)} min.`,
+      seconds,
+    );
+  }
   if (purchase.plan !== plan) throw new ApiError("request_id_reused");
 
   if (purchase.status === "pendente" && !purchase.chargeId) {
@@ -180,4 +234,42 @@ export async function recoverPayments(
       logFailure(error);
     }
   }
+}
+
+/** Tempo para uma entrega que falhou se resolver sozinha, na repetição da AbacatePay. */
+const WEBHOOK_GRACE_MS = 10 * 60_000;
+
+/**
+ * Há pagamento parado, que pede alguém olhando? Vale para entrega de webhook recebida e não
+ * processada e para compra paga sem período. Só responde sim ou não: a rota é pública. O que
+ * fazer está em docs/operacao.md.
+ */
+export async function hasStuckPayment(db: Db, now: number): Promise<boolean> {
+  const unprocessed = db
+    .select({ id: webhookEvents.id })
+    .from(webhookEvents)
+    .where(
+      and(
+        isNull(webhookEvents.processedAt),
+        lte(webhookEvents.receivedAt, now - WEBHOOK_GRACE_MS),
+      ),
+    );
+  const withoutPeriod = db
+    .select({ id: purchases.id })
+    .from(purchases)
+    .where(
+      and(
+        eq(purchases.status, "paga"),
+        notExists(
+          db
+            .select({ id: entitlements.id })
+            .from(entitlements)
+            .where(eq(entitlements.purchaseId, purchases.id)),
+        ),
+      ),
+    );
+  const { stuck } = await db.get<{ stuck: number }>(
+    sql`select ${or(exists(unprocessed), exists(withoutPeriod))} as stuck`,
+  );
+  return stuck === 1;
 }

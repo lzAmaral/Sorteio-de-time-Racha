@@ -187,7 +187,8 @@ describe("agenda", () => {
     const evening = await request({ note: "Trazer bola", expiresAt: null });
     const other = await request({ courtId: mine.otherCourtId, startsAt: SEVEN_PM + HOUR });
     const last = await request({ startsAt: at("2027-01-07", "23:30") });
-    await request({ startsAt: at("2027-01-08", "00:30") });
+    // Outro cliente: o mesmo telefone já teria pedidos demais nesta quadra.
+    await request({ startsAt: at("2027-01-08", "00:30"), customerPhone: "+5511900000000" });
     const theirs = await seedArena(db);
     await request({ arenaId: theirs.arenaId, courtId: theirs.courtId });
 

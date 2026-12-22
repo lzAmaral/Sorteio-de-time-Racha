@@ -115,7 +115,10 @@ export const getAvailability = endpoint({
   response: availability,
 });
 
-/** Erros próprios: `slot_taken`, `slot_unavailable`, `bookings_paused`, `request_id_reused`. */
+/**
+ * Erros próprios: `slot_taken`, `slot_unavailable`, `bookings_paused`, `too_many_pending`,
+ * `request_id_reused`.
+ */
 export const requestBooking = endpoint({
   method: "POST",
   path: "/api/public/arenas/:slug/bookings",

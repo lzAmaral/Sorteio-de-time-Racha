@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   busyIntervals,
   confirmBooking,
+  MAX_PENDING,
   occupyRecurringSlots,
   occupySlots,
   releaseSlots,
@@ -195,6 +196,127 @@ describe("envio repetido", () => {
   });
 });
 
+describe("limite de pedidos sem resposta", () => {
+  const phoneOf = (i: number) => `+55119${String(i).padStart(8, "0")}`;
+  const hour = (i: number) => ({ startsAt: SEVEN_PM + i * HOUR });
+  /** `count` pedidos em horários seguidos, um telefone por pedido se `phones` for verdadeiro. */
+  const fill = async (count: number, data: Partial<NewBooking> = {}, phones = false) => {
+    const made = [];
+    for (let i = 0; i < count; i++) {
+      made.push(await occupy({ ...hour(i), ...(phones && { customerPhone: phoneOf(i) }), ...data }));
+    }
+    return made;
+  };
+  const refused = (reached: "phone" | "arena") => ({ ok: false, code: "too_many_pending", reached });
+  const saved = async () => (await db.select().from(bookings)).length;
+
+  it("o telefone para no limite da arena, sem gravar nada, e outro telefone segue", async () => {
+    await fill(MAX_PENDING.phoneInArena);
+    expect(await occupySlots(db, request(hour(10)), NOW)).toEqual(refused("phone"));
+    expect(await saved()).toBe(MAX_PENDING.phoneInArena);
+    await expectConsistent();
+    await occupy({ ...hour(10), customerPhone: phoneOf(1) });
+  });
+
+  it("o telefone para no limite somado de todas as arenas", async () => {
+    await fill(MAX_PENDING.phoneInArena);
+    const second = await seedArena(db);
+    await fill(MAX_PENDING.phone - MAX_PENDING.phoneInArena, second);
+    const third = await seedArena(db);
+    for (const { arenaId, courtId } of [second, third]) {
+      const data = { arenaId, courtId, ...hour(10) };
+      expect(await occupySlots(db, request(data), NOW)).toEqual(refused("phone"));
+      await occupy({ ...data, customerPhone: phoneOf(1) });
+    }
+  });
+
+  it("a arena para no limite dela, menos para o dono, e as outras seguem", async () => {
+    await fill(MAX_PENDING.arena, {}, true);
+    const next = { ...hour(50), customerPhone: phoneOf(99) };
+    expect(await occupySlots(db, request(next), NOW)).toEqual(refused("arena"));
+    await occupy({ ...next, status: "confirmada", origin: "manual", expiresAt: null });
+    const { arenaId, courtId } = await seedArena(db);
+    await occupy({ ...next, arenaId, courtId });
+    await expectConsistent();
+  });
+
+  it.each<[string, (id: string) => Promise<unknown>, number]>([
+    ["confirmado", (id) => confirmBooking(db, id, NOW), NOW],
+    ["recusado", (id) => releaseSlots(db, [id], "recusada", NOW), NOW],
+    ["cancelado", (id) => releaseSlots(db, [id], "cancelada", NOW), NOW],
+    ["vencido", async () => {}, NOW + HOUR],
+  ])("pedido %s abre vaga", async (_case, settle, later) => {
+    const [first] = await fill(MAX_PENDING.phoneInArena);
+    expect(await occupySlots(db, request(hour(10)), NOW)).toEqual(refused("phone"));
+    await settle(first!.id);
+    expect(await occupySlots(db, request(hour(10)), later)).toMatchObject({ ok: true });
+  });
+
+  it("vence no instante do prazo, nem antes nem depois", async () => {
+    await fill(MAX_PENDING.phoneInArena);
+    const at = (now: number) =>
+      occupySlots(db, request({ ...hour(10), expiresAt: now + HOUR }), now);
+    expect(await at(NOW + HOUR - 1)).toEqual(refused("phone"));
+    expect(await at(NOW + HOUR)).toMatchObject({ ok: true });
+  });
+
+  it("pedidos simultâneos não passam juntos pela última vaga", async () => {
+    const samePhone = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => occupySlots(db, request(hour(i)), NOW)),
+    );
+    expect(samePhone.filter(({ ok }) => ok)).toHaveLength(MAX_PENDING.phoneInArena);
+    expect(samePhone.filter(({ ok }) => !ok)).toEqual(
+      Array(20 - MAX_PENDING.phoneInArena).fill(refused("phone")),
+    );
+    await expectConsistent();
+
+    await db.delete(bookings);
+    const sameArena = await Promise.all(
+      Array.from({ length: MAX_PENDING.arena + 10 }, (_, i) =>
+        occupySlots(db, request({ ...hour(i), customerPhone: phoneOf(i) }), NOW),
+      ),
+    );
+    expect(sameArena.filter(({ ok }) => ok)).toHaveLength(MAX_PENDING.arena);
+    expect(await saved()).toBe(MAX_PENDING.arena);
+    await expectConsistent();
+  });
+
+  it("envio repetido no limite devolve a reserva que já existe e não ocupa vaga", async () => {
+    const same = request(hour(0));
+    const first = await occupySlots(db, same, NOW);
+    for (let i = 1; i < MAX_PENDING.phoneInArena; i++) {
+      expect(await occupySlots(db, same, NOW)).toMatchObject({ ok: true, replayed: true });
+      await occupy(hour(i));
+    }
+    expect(await occupySlots(db, same, NOW)).toEqual({ ...first, replayed: true });
+    expect(await occupySlots(db, request(hour(10)), NOW)).toEqual(refused("phone"));
+  });
+
+  it("não lê as reservas antigas, para um pedido não ficar mais caro com o tempo", async () => {
+    const old = { status: "confirmada", origin: "manual", expiresAt: null } as const;
+    const overdue = { expiresAt: NOW };
+    const readBy = async (startsAt: number) => {
+      let rows = 0;
+      const counting = {
+        prepare: (query: string) => server.env.DB.prepare(query),
+        async batch(statements: D1PreparedStatement[]) {
+          const results = await server.env.DB.batch(statements);
+          for (const { meta } of results) rows += meta.rows_read;
+          return results;
+        },
+      } as unknown as D1Database;
+      const result = await occupySlots(createDb(counting), request({ startsAt }), NOW);
+      expect(result.ok).toBe(true);
+      return rows;
+    };
+    const before = await readBy(SEVEN_PM - 5 * HOUR);
+    for (let i = 0; i < 30; i++) {
+      await occupy({ ...hour(i), ...(i % 2 ? old : overdue), customerPhone: phoneOf(i) });
+    }
+    expect(await readBy(SEVEN_PM - 7 * HOUR)).toBeLessThan(before + 10);
+  });
+});
+
 it("recusa quadra de outra arena sem gravar nada", async () => {
   const other = await seedArena(db);
   await expect(occupySlots(db, request({ courtId: other.courtId }), NOW)).rejects.toThrow();
@@ -339,7 +461,7 @@ describe("ocupação para calcular horários livres", () => {
     const inside = await occupy({ startsAt: SEVEN_PM + HOUR });
     await occupy({ startsAt: SEVEN_PM + 4 * HOUR }); // começa quando o período acaba
     await occupy({ startsAt: SEVEN_PM - 2 * HOUR }); // termina antes
-    await occupy({ courtId: seed.otherCourtId });
+    await occupy({ courtId: seed.otherCourtId, customerPhone: "+5511900000000" });
 
     expect(await busyIntervals(db, [seed.courtId], evening, NOW)).toEqual(
       [before, inside].map(({ id, courtId, startsAt, endsAt }) => ({

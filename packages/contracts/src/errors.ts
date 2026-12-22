@@ -35,8 +35,17 @@ export const ERROR_STATUS = {
   slot_unavailable: 422,
   /** Falta algo para publicar: quadra, funcionamento, preço ou chave Pix. */
   arena_incomplete: 422,
-  /** Pedidos demais em pouco tempo. */
+  /**
+   * Requisições demais em pouco tempo, do mesmo aparelho ou da mesma rede. Traz
+   * `Retry-After`, em segundos: esperar e repetir resolve.
+   */
   rate_limited: 429,
+  /**
+   * Já há pedidos demais esperando resposta da quadra, do mesmo telefone ou na quadra toda,
+   * ou códigos Pix demais esperando pagamento. Repetir não resolve: em reserva, ofereça o
+   * WhatsApp da quadra. `Retry-After` só vem na compra, em que o prazo é conhecido.
+   */
+  too_many_pending: 429,
   internal_error: 500,
   /** Rota do contrato ainda sem implementação. */
   not_implemented: 501,

@@ -1,0 +1,1 @@
+CREATE INDEX `bookings_pending_idx` ON `bookings` (`expires_at`) WHERE "bookings"."status" = 'solicitada';

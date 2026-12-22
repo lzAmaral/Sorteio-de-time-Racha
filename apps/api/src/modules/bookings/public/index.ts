@@ -17,6 +17,17 @@ import type { Booking } from "../slots";
 import { bookingByLink, findByToken } from "./link";
 import { findAvailability, priceRequest } from "./offer";
 
+/**
+ * O telefone é de quem digitou, que pode não ser o dono dele: a mensagem não diz quantos
+ * pedidos existem, nem em que quadra.
+ */
+const PENDING_MESSAGES = {
+  phone:
+    "Esse telefone já tem muitos pedidos esperando resposta. Aguarde a quadra responder, cancele um deles ou fale com ela pelo WhatsApp.",
+  arena:
+    "Essa quadra já tem muitos pedidos esperando resposta. Fale com ela pelo WhatsApp para combinar o horário.",
+};
+
 /** Rotas de quem aluga, sem conta (T06). */
 export const publicRoutes = [
   route(getAvailability, async ({ params, query, db, now }) =>
@@ -52,7 +63,12 @@ export const publicRoutes = [
       },
       now,
     );
-    if (!result.ok) throw new ApiError(result.code);
+    if (!result.ok) {
+      throw new ApiError(
+        result.code,
+        result.code === "too_many_pending" ? PENDING_MESSAGES[result.reached] : undefined,
+      );
+    }
     if (!result.replayed) {
       await recordEvent(db, { name: "reserva_pedida", arenaId: arena.id }, now);
     }

@@ -11,6 +11,7 @@ import { newId, selectRows } from "@racha/db";
 import type { Db } from "@racha/db";
 import { bookings, bookingSlots, recurringBookings } from "@racha/db/bookings";
 import { and, eq, gt, inArray, lt, not, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 /*
  * Único lugar que grava em `booking_slots` e que muda o estado de uma reserva que segura
@@ -30,6 +31,13 @@ export type RecurringBooking = typeof recurringBookings.$inferSelect;
  */
 export const statusAt = (booking: Booking, now: number): BookingStatus =>
   isRequestExpired(booking, now) ? "expirada" : booking.status;
+
+/**
+ * Quantos pedidos da página podem esperar resposta ao mesmo tempo. Só conta o que está no
+ * prazo: respondido, cancelado ou vencido abre vaga. O motivo de cada número está em
+ * docs/operacao.md.
+ */
+export const MAX_PENDING = { phoneInArena: 4, phone: 6, arena: 40 } as const;
 
 /** Dados de uma reserva nova. ID, token e txid são gerados aqui. */
 export interface NewBooking {
@@ -54,11 +62,16 @@ export interface NewBooking {
 export type OccupyResult =
   /** `replayed`: a mesma `requestId` já tinha criado esta reserva; nada mudou agora. */
   | { ok: true; booking: Booking; replayed: boolean }
-  | { ok: false; code: "slot_taken" | "request_id_reused" };
+  | { ok: false; code: "slot_taken" | "request_id_reused" }
+  /** `MAX_PENDING`: quem chegou ao limite, o telefone ou a arena. */
+  | { ok: false; code: "too_many_pending"; reached: "phone" | "arena" };
 
 /**
  * Cria a reserva e ocupa os blocos dela, ou não faz nada. Pedido vencido que estava no
  * caminho vira `expirada` e solta todos os blocos na mesma transação.
+ *
+ * `solicitada` respeita `MAX_PENDING`, conferido na própria gravação: pedidos simultâneos
+ * não passam juntos pela última vaga. Reserva do dono não tem limite.
  *
  * Não confere funcionamento, antecedência nem preço: use `canBook` e `bookingPriceCents`
  * antes. Horário fora da grade lança `ScheduleError`.
@@ -74,6 +87,7 @@ export async function occupySlots(
     eq(bookings.arenaId, booking.arenaId),
     eq(bookings.requestId, data.requestId),
   );
+  const limit = booking.status === "solicitada" ? limitReached(booking, now) : sql`null`;
   const [, , inserted, , existing] = await db.batch([
     expireOverdue(db, slots, now),
     dropStaleSlots(db, slots),
@@ -83,7 +97,8 @@ export async function occupySlots(
         selectRows(
           bookings,
           [booking],
-          sql`${isFree(slots)} and not exists (select 1 from ${bookings} where ${sameRequest})`,
+          sql`${isFree(slots)} and ${limit} is null
+            and not exists (select 1 from ${bookings} where ${sameRequest})`,
         ),
       )
       .returning({ id: bookings.id }),
@@ -93,7 +108,15 @@ export async function occupySlots(
   if (inserted.length > 0) return { ok: true, booking, replayed: false };
 
   const [previous] = existing;
-  if (!previous) return { ok: false, code: "slot_taken" };
+  if (!previous) {
+    // Só para explicar a recusa, que já aconteceu.
+    const { reached } = await db.get<{ reached: "phone" | "arena" | null }>(
+      sql`select ${limit} as reached`,
+    );
+    return reached
+      ? { ok: false, code: "too_many_pending", reached }
+      : { ok: false, code: "slot_taken" };
+  }
   const isSame =
     previous.courtId === booking.courtId &&
     previous.startsAt === booking.startsAt &&
@@ -329,6 +352,27 @@ const FREEING = BOOKING_STATUSES.filter((status) => !occupiesCourt(status));
 const isOverdue = (now: number) =>
   sql`(${bookings.status} = 'solicitada' and ${bookings.expiresAt} is not null
     and ${bookings.expiresAt} <= ${now})`;
+
+/**
+ * Qual limite de `MAX_PENDING` um pedido novo encontraria: `'phone'`, `'arena'` ou nulo. Lê só
+ * os pedidos no prazo, pelo índice `bookings_pending_idx`: o estado vai escrito no SQL, igual
+ * ao do índice, para o SQLite poder usá-lo.
+ */
+const limitReached = (
+  { arenaId, customerPhone }: Pick<Booking, "arenaId" | "customerPhone">,
+  now: number,
+): SQL => {
+  const samePhone = sql`${bookings.customerPhone} = ${customerPhone}`;
+  const sameArena = sql`${bookings.arenaId} = ${arenaId}`;
+  const atLimit = (filter: SQL, max: number) => sql`count(*) filter (where ${filter}) >= ${max}`;
+  return sql`(select case
+      when ${atLimit(sql`${samePhone} and ${sameArena}`, MAX_PENDING.phoneInArena)} then 'phone'
+      when ${atLimit(samePhone, MAX_PENDING.phone)} then 'phone'
+      when ${atLimit(sameArena, MAX_PENDING.arena)} then 'arena'
+    end
+    from ${bookings}
+    where ${bookings.status} = 'solicitada' and ${bookings.expiresAt} > ${now})`;
+};
 
 function buildBooking(
   data: Omit<Booking, "id" | "token" | "txid" | "endsAt" | "paidAt" | "createdAt" | "updatedAt">,

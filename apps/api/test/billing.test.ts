@@ -10,6 +10,7 @@ import { createApp } from "../src/app";
 import type { Bindings } from "../src/env";
 import { arenaPaidUntil, recoverPendingPayments } from "../src/modules/billing";
 import { revokePeriod } from "../src/modules/billing/entitlements";
+import { MAX_PENDING_PURCHASES } from "../src/modules/billing/purchases";
 import { delivery, fakeAbacatePay, PAYER, SECRETS, signed } from "./support/abacatepay";
 import { seedArena } from "./support/seed";
 import type { Seed } from "./support/seed";
@@ -297,6 +298,80 @@ describe("POST /api/billing/purchases", () => {
       status: 404,
       body: { error: { code: "not_found" } },
     });
+  });
+});
+
+describe("limite de compras esperando pagamento", () => {
+  const refused = (minutes: number) => ({
+    status: 429,
+    body: {
+      error: {
+        code: "too_many_pending",
+        message: `Já há códigos Pix demais esperando pagamento. Pague um deles ou tente de novo em ${minutes} min.`,
+      },
+    },
+  });
+  const fill = async () => {
+    const orders = [];
+    for (let i = 0; i < MAX_PENDING_PURCHASES; i++) orders.push(await buy());
+    return orders;
+  };
+
+  it("no limite, não grava nem chama a AbacatePay, e outra quadra segue", async () => {
+    await fill();
+    wait(10 * MINUTE);
+    expect(await post(order())).toEqual(refused(50));
+    expect(abacate.count("create")).toBe(MAX_PENDING_PURCHASES);
+    expect(await db.select().from(purchases)).toHaveLength(MAX_PENDING_PURCHASES);
+    const other = await seedArena(db);
+    await buy({ arenaId: other.arenaId }, other.owner);
+  });
+
+  it("diz em Retry-After quando a primeira vence, e nessa hora volta a vender", async () => {
+    await buy();
+    wait(5 * MINUTE);
+    for (let i = 1; i < MAX_PENDING_PURCHASES; i++) await buy();
+    const response = await as(mine.owner).request(
+      "/api/billing/purchases",
+      { method: "POST", body: JSON.stringify(order()) },
+      env,
+    );
+    expect(response.headers.get("Retry-After")).toBe(String(55 * 60));
+    wait(55 * MINUTE - 1);
+    expect((await post(order())).status).toBe(429);
+    wait(1);
+    await buy();
+  });
+
+  it("pagar um abre a vaga", async () => {
+    const [first] = await fill();
+    expect((await post(order())).status).toBe(429);
+    await notify(first!.charge);
+    await buy();
+  });
+
+  it("compras simultâneas não passam juntas pela última vaga", async () => {
+    const results = await Promise.all(Array.from({ length: 20 }, () => post(order())));
+    expect(results.filter(({ status }) => status === 201)).toHaveLength(MAX_PENDING_PURCHASES);
+    expect(results.filter(({ status }) => status === 429)).toHaveLength(20 - MAX_PENDING_PURCHASES);
+    expect(abacate.charges).toHaveLength(MAX_PENDING_PURCHASES);
+  });
+
+  it("no limite, repetir a mesma requestId devolve a compra que já existe", async () => {
+    const body = order();
+    const { body: first } = await post(body);
+    for (let i = 1; i < MAX_PENDING_PURCHASES; i++) await buy();
+    expect(await post(body)).toEqual({ status: 201, body: first });
+  });
+
+  it("a AbacatePay fora do ar não gasta o limite do dono", async () => {
+    abacate.interfere(() => abacate.refuse(500, "Internal error"));
+    for (let i = 0; i < MAX_PENDING_PURCHASES; i++) {
+      expect((await post(order())).status).toBe(502);
+    }
+    abacate.interfere();
+    wait(MINUTE);
+    await buy();
   });
 });
 
@@ -839,7 +914,10 @@ describe("cron", () => {
     await buy();
     wait(4 * DAY);
     const recent = [];
-    for (let i = 0; i < 15; i++) recent.push(await buy());
+    for (let i = 0; i < 3; i++) {
+      const { arenaId, owner } = await seedArena(db);
+      for (let j = 0; j < 5; j++) recent.push(await buy({ arenaId }, owner));
+    }
     wait(MINUTE);
     await recoverPendingPayments(env);
     expect(abacate.count("check")).toBe(10);
@@ -875,6 +953,64 @@ describe("cron", () => {
     await recoverPendingPayments({ DB: env.DB } as Bindings);
     expect(abacate.count("check")).toBe(0);
     expect(logs).toEqual([]);
+  });
+});
+
+describe("alerta de pagamento parado", () => {
+  const health = async (method = "GET") => {
+    const response = await as(null).request("/api/health/payments", { method }, env);
+    return { status: response.status, text: await response.text() };
+  };
+  const ok = { status: 200, text: '{"status":"ok"}' };
+  const problem = { status: 503, text: '{"status":"problema"}' };
+
+  it("sem nada parado, está tudo bem: pendente, vencida, paga e reembolsada", async () => {
+    expect(await health()).toEqual(ok);
+    await buy();
+    const [paid, refunded] = [await buy(), await buy()];
+    await notify(paid.charge);
+    await notify(refunded.charge);
+    await notify(refunded.charge, { event: "transparent.refunded", status: "REFUNDED" });
+    wait(DAY);
+    expect(await health()).toEqual(ok);
+  });
+
+  it("entrega que falhou avisa depois de 10 minutos e para quando a repetição resolve", async () => {
+    const { charge } = await buy();
+    const init = signed(JSON.stringify(delivery(charge)));
+    await without("entitlements", async () => {
+      expect((await deliver(init)).status).toBe(500);
+    });
+    wait(10 * MINUTE - 1);
+    expect(await health()).toEqual(ok);
+    wait(1);
+    expect(await health()).toEqual(problem);
+    // O monitor pode consultar só o cabeçalho.
+    expect(await health("HEAD")).toEqual({ status: 503, text: "" });
+
+    expect(await deliver(init)).toEqual(received);
+    expect(await health()).toEqual(ok);
+  });
+
+  it("entrega recusada por valor diferente continua avisando", async () => {
+    const { charge } = await buy();
+    expect((await notify({ ...charge, amount: 1 })).status).toBe(400);
+    wait(DAY);
+    expect(await health()).toEqual(problem);
+  });
+
+  it("compra paga sem período avisa na hora", async () => {
+    const { purchase, charge } = await buy();
+    await notify(charge);
+    expect(await health()).toEqual(ok);
+    await db.delete(entitlements).where(eq(entitlements.purchaseId, purchase.id));
+    expect(await health()).toEqual(problem);
+  });
+
+  it("banco fora do ar também não responde 200", async () => {
+    await without("webhook_events", async () => {
+      expect((await health()).status).toBe(500);
+    });
   });
 });
 
