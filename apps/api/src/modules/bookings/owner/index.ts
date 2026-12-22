@@ -1,7 +1,8 @@
 import * as contracts from "@racha/contracts";
-import { notImplemented, route } from "../../../route";
+import { route } from "../../../route";
 import { readAgenda, toBooking } from "./agenda";
 import { changeBooking, createManualBooking } from "./bookings";
+import { cancelRecurringBooking, createRecurringBooking } from "./recurring";
 
 /** Rotas do dono da quadra (T07). Nenhuma olha a mensalidade: vencida, a agenda continua. */
 export const ownerRoutes = [
@@ -17,6 +18,12 @@ export const ownerRoutes = [
     toBooking(await changeBooking(db, params.id, body, now), now),
   ),
 
-  route(contracts.createRecurringBooking, notImplemented),
-  route(contracts.deleteRecurringBooking, notImplemented),
+  route(contracts.createRecurringBooking, ({ params, body, db, now }) =>
+    createRecurringBooking(db, params.id, body, now),
+  ),
+
+  route(contracts.deleteRecurringBooking, async ({ params, db, now }) => ({
+    id: params.id,
+    cancelledCount: await cancelRecurringBooking(db, params.id, now),
+  })),
 ];
