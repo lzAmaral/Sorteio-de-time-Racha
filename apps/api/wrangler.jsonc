@@ -41,7 +41,7 @@
   "ratelimits": [
     { "name": "RATE_LIMIT_READ", "namespace_id": "20271", "simple": { "limit": 600, "period": 60 } },
     { "name": "RATE_LIMIT_WRITE", "namespace_id": "20272", "simple": { "limit": 120, "period": 60 } },
-    { "name": "RATE_LIMIT_BOOKING", "namespace_id": "20273", "simple": { "limit": 20, "period": 60 } },
+    { "name": "RATE_LIMIT_BOOKING", "namespace_id": "20273", "simple": { "limit": 10, "period": 60 } },
     { "name": "RATE_LIMIT_LOGIN", "namespace_id": "20274", "simple": { "limit": 20, "period": 60 } },
     { "name": "RATE_LIMIT_PURCHASE", "namespace_id": "20275", "simple": { "limit": 10, "period": 60 } },
     { "name": "RATE_LIMIT_EVENT", "namespace_id": "20276", "simple": { "limit": 30, "period": 60 } }

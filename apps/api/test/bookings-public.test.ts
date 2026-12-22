@@ -377,10 +377,11 @@ describe("pedido de reserva", () => {
     const arena = await openArena({ paidUntil: Date.now() + 90 * 24 * HOUR });
     const startsAt = at(addDays(utcToLocal(Date.now()).date, 2), "19:00");
     const responses = await Promise.all(
-      Array.from({ length: 20 }, async () => {
+      Array.from({ length: 20 }, async (_, i) => {
         const response = await server.fetch(`/api/public/arenas/${arena.slug}/bookings`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          // Cada pedido de um aparelho, para o limite por aparelho não entrar na disputa.
+          headers: { "Content-Type": "application/json", "CF-Connecting-IP": `10.0.0.${i}` },
           body: JSON.stringify(bookingInput(arena, { startsAt })),
         });
         return { status: response.status, body: await response.json() };
