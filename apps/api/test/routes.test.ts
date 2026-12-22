@@ -8,7 +8,7 @@ import app from "../src";
 import { createApp, ROUTES } from "../src/app";
 import { ApiError } from "../src/errors";
 import { arenasRoutes } from "../src/modules/arenas";
-import { publicRoutes } from "../src/modules/bookings/public";
+import { bookingsRoutes } from "../src/modules/bookings";
 import { occupyRecurringSlots } from "../src/modules/bookings/slots";
 import { billingRoutes } from "../src/modules/billing";
 import { eventsRoutes } from "../src/modules/events";
@@ -168,7 +168,7 @@ const isOpen = ({ access }: Endpoint) => access === "public" || access === "sign
 const pending = ENDPOINTS.filter(({ path }) => path !== "/api/health");
 /** Módulos prontos: o comportamento deles é conferido no teste de cada um. */
 const READY = new Set(
-  [...arenasRoutes, ...publicRoutes, ...billingRoutes, ...eventsRoutes].map(
+  [...arenasRoutes, ...bookingsRoutes, ...billingRoutes, ...eventsRoutes].map(
     ({ endpoint }) => endpoint,
   ),
 );

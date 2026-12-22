@@ -3,6 +3,7 @@ import {
   BOOKING_STATUSES,
   bookingBlocks,
   canTransitionBooking,
+  isRequestExpired,
   occupiesCourt,
 } from "@racha/core";
 import type { BookingStatus, Interval } from "@racha/core";
@@ -22,6 +23,13 @@ import { and, eq, gt, inArray, lt, not, sql } from "drizzle-orm";
 
 export type Booking = typeof bookings.$inferSelect;
 export type RecurringBooking = typeof recurringBookings.$inferSelect;
+
+/**
+ * Situação já com o prazo: o banco só grava `expirada` quando outro pedido precisa do
+ * horário, então até lá a linha continua `solicitada`.
+ */
+export const statusAt = (booking: Booking, now: number): BookingStatus =>
+  isRequestExpired(booking, now) ? "expirada" : booking.status;
 
 /** Dados de uma reserva nova. ID, token e txid são gerados aqui. */
 export interface NewBooking {
@@ -184,22 +192,27 @@ export async function occupyRecurringSlots(
     : { ok: false, code: "slot_taken" };
 }
 
+/** O que pode mudar junto com o estado, na mesma gravação: ou muda tudo, ou nada. */
+export type BookingDetails = Partial<Pick<Booking, "note" | "paidAt">>;
+
 /**
  * Recusa ou cancela as reservas e solta os blocos delas. Devolve os IDs que mudaram; os
- * que já estavam em um estado final ficam de fora e não são erro. Repetir não faz nada.
+ * que já estavam em um estado final ficam de fora e não são erro. Repetir não faz nada, nem
+ * com os `details`.
  */
 export async function releaseSlots(
   db: Db,
   bookingIds: readonly string[],
   to: "recusada" | "cancelada",
   now: number,
+  details: BookingDetails = {},
 ): Promise<string[]> {
   const ids = sql`(select value from json_each(${JSON.stringify(bookingIds)}))`;
   const allowed = BOOKING_STATUSES.filter((from) => canTransitionBooking(from, to).ok);
   const [released] = await db.batch([
     db
       .update(bookings)
-      .set({ status: to, updatedAt: now })
+      .set({ ...details, status: to, updatedAt: now })
       .where(and(inArray(bookings.id, ids), inArray(bookings.status, allowed)))
       .returning({ id: bookings.id }),
     db.delete(bookingSlots).where(
@@ -216,7 +229,8 @@ export async function releaseSlots(
 }
 
 export type ConfirmResult =
-  | { ok: true; booking: Booking }
+  /** `replayed`: já estava confirmada; nada mudou agora, nem os `details`. */
+  | { ok: true; booking: Booking; replayed: boolean }
   | { ok: false; code: "not_found" | "request_expired" | "invalid_transition" };
 
 /**
@@ -228,11 +242,12 @@ export async function confirmBooking(
   db: Db,
   bookingId: string,
   now: number,
+  details: BookingDetails = {},
 ): Promise<ConfirmResult> {
   const [[confirmed], [current]] = await db.batch([
     db
       .update(bookings)
-      .set({ status: "confirmada", updatedAt: now })
+      .set({ ...details, status: "confirmada", updatedAt: now })
       .where(
         and(
           eq(bookings.id, bookingId),
@@ -243,11 +258,29 @@ export async function confirmBooking(
       .returning(),
     db.select().from(bookings).where(eq(bookings.id, bookingId)),
   ]);
-  if (confirmed) return { ok: true, booking: confirmed };
+  if (confirmed) return { ok: true, booking: confirmed, replayed: false };
   if (!current) return { ok: false, code: "not_found" };
-  if (current.status === "confirmada") return { ok: true, booking: current };
+  if (current.status === "confirmada") return { ok: true, booking: current, replayed: true };
   const expired = current.status === "solicitada" || current.status === "expirada";
   return { ok: false, code: expired ? "request_expired" : "invalid_transition" };
+}
+
+/**
+ * Marca uma reserva confirmada como concluída. Os blocos ficam, porque o jogo aconteceu.
+ * Devolve `undefined` se ela não estava confirmada, e aí nada muda.
+ */
+export async function completeBooking(
+  db: Db,
+  bookingId: string,
+  now: number,
+  details: BookingDetails = {},
+): Promise<Booking | undefined> {
+  const [completed] = await db
+    .update(bookings)
+    .set({ ...details, status: "concluida", updatedAt: now })
+    .where(and(eq(bookings.id, bookingId), eq(bookings.status, "confirmada")))
+    .returning();
+  return completed;
 }
 
 export interface BusyInterval extends Interval {

@@ -1,5 +1,5 @@
 import type { BookingByLink } from "@racha/contracts";
-import { buildPixCode, isRequestExpired, occupiesCourt, PixError } from "@racha/core";
+import { buildPixCode, occupiesCourt, PixError } from "@racha/core";
 import type { BookingStatus } from "@racha/core";
 import type { Db } from "@racha/db";
 import { bookings } from "@racha/db/bookings";
@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import { ApiError } from "../../../errors";
 import { findBookingPlace } from "../../arenas";
 import type { BookingPlace } from "../../arenas";
+import { statusAt } from "../slots";
 import type { Booking } from "../slots";
 
 /** A reserva do link, ou 404. */
@@ -15,13 +16,6 @@ export async function findByToken(db: Db, token: string): Promise<Booking> {
   if (!booking) throw new ApiError("not_found");
   return booking;
 }
-
-/**
- * Situação já com o prazo: o banco só grava `expirada` quando outro pedido precisa do
- * horário, então até lá a linha continua `solicitada`.
- */
-export const currentStatus = (booking: Booking, now: number): BookingStatus =>
-  isRequestExpired(booking, now) ? "expirada" : booking.status;
 
 /** O que o link mostra. Campo a campo, para nome e telefone nunca irem junto. */
 export async function bookingByLink(
@@ -32,7 +26,7 @@ export async function bookingByLink(
   const place = await findBookingPlace(db, booking.arenaId, booking.courtId);
   if (!place) throw new ApiError("not_found");
   const { slug, name, address, whatsapp, cancellationPolicy, courtName } = place;
-  const status = currentStatus(booking, now);
+  const status = statusAt(booking, now);
   const hasDeadline = status === "solicitada" || status === "expirada";
   return {
     token: booking.token,
