@@ -15,3 +15,39 @@ export type { SwapCheck, SwapErrorCode } from "./swap";
 export { splitReserves } from "./reserves";
 export type { ReserveSplit } from "./reserves";
 export { seededRng, shuffle } from "./random";
+export {
+  addDays,
+  availableStarts,
+  BLOCK_MINUTES,
+  BOOKING_STATUSES,
+  bookingBlocks,
+  bookingPriceCents,
+  canBook,
+  canTransitionBooking,
+  checkOpeningHours,
+  checkPriceRules,
+  DEFAULT_TIME_ZONE,
+  isRequestExpired,
+  localDayInterval,
+  localToUtc,
+  occupiesCourt,
+  ScheduleError,
+  transitionBooking,
+  utcToLocal,
+  weekdayOf,
+  weeklyOccurrences,
+} from "./schedule";
+export type {
+  AvailabilityContext,
+  AvailableStart,
+  BookingStatus,
+  Interval,
+  LocalDateTime,
+  OpeningHours,
+  PriceRule,
+  ScheduleCheck,
+  ScheduleErrorCode,
+  Weekday,
+  WeeklyOccurrence,
+  WeeklyRange,
+} from "./schedule";
