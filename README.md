@@ -54,6 +54,7 @@ Configuração no GitHub, em **Settings → Secrets and variables → Actions**:
 | `CLOUDFLARE_API_TOKEN` | segredo | Token criado do modelo **Edit Cloudflare Workers**, mais a permissão **Account → D1 → Edit** (o modelo não inclui), restrito a esta conta |
 | `CLOUDFLARE_ACCOUNT_ID` | segredo | ID da conta. Opcional se o token só enxerga uma |
 | `NEXT_PUBLIC_SITE_URL` | variável | Endereço público usado no link canônico e na prévia do WhatsApp. Sem ela, vale `https://vaiterracha.app` |
+| `NEXT_PUBLIC_SALES_WHATSAPP` | variável | WhatsApp de ajuda para donos de quadra, só números com 55 e DDD. Aparece no site. Sem ela, a tela manda falar com quem apresentou o produto |
 
 Para publicar da sua máquina:
 

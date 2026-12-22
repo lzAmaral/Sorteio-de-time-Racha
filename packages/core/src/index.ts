@@ -69,5 +69,5 @@ export type {
   WeeklyRange,
 } from "./schedule";
 export { formatCents, parseCents } from "./money";
-export { paidPeriod } from "./subscription";
-export type { PaidPeriodInput } from "./subscription";
+export { paidPeriod, subscriptionStatus } from "./subscription";
+export type { PaidPeriodInput, SubscriptionStatus } from "./subscription";

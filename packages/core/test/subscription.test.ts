@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localToUtc, paidPeriod, utcToLocal } from "../src";
+import { localToUtc, paidPeriod, subscriptionStatus, utcToLocal } from "../src";
 
 /** "2027-01-31 10:00" no horário de Brasília → UTC. */
 const at = (local: string) => {
@@ -85,5 +85,37 @@ describe("mês de calendário", () => {
   it("hora que o relógio pula não impede a liberação", () => {
     // 04/11/2018: em Brasília, 00:00 virou 01:00.
     expect(period("2018-10-04 00:30", null, 1)[1]).toBe("2018-11-04 01:00");
+  });
+});
+
+describe("situação da mensalidade", () => {
+  const status = (now: string, paidUntil: string) => {
+    const { status, daysLeft } = subscriptionStatus(at(paidUntil), at(now));
+    return `${status} ${daysLeft}`;
+  };
+
+  it("quem nunca pagou não está vencido", () => {
+    expect(subscriptionStatus(null, at("2027-01-05 10:00"))).toEqual({
+      status: "nenhuma",
+      daysLeft: 0,
+    });
+  });
+
+  it.each([
+    ["2027-01-05 10:00", "2027-02-05 10:00", "em-dia 31"],
+    ["2027-01-05 23:59", "2027-01-13 00:00", "em-dia 8"],
+    ["2027-01-05 00:00", "2027-01-12 23:59", "vence-logo 7"],
+    ["2027-01-05 10:00", "2027-01-06 09:00", "vence-logo 1"],
+    ["2027-01-05 23:50", "2027-01-06 00:10", "vence-logo 1"],
+    ["2027-01-05 10:00", "2027-01-05 10:01", "vence-logo 0"],
+    ["2027-01-05 10:00", "2027-01-05 10:00", "vencida 0"],
+    ["2027-01-05 10:00", "2026-12-20 10:00", "vencida 0"],
+  ])("em %s, paga até %s: %s", (now, paidUntil, expected) => {
+    expect(status(now, paidUntil)).toBe(expected);
+  });
+
+  it("conta os dias em Brasília, e não em UTC", () => {
+    // 22h de 05/01 em Brasília já é dia 06 em UTC; o fim, às 20h de 13/01, ainda é dia 13.
+    expect(status("2027-01-05 22:00", "2027-01-13 20:00")).toBe("em-dia 8");
   });
 });
