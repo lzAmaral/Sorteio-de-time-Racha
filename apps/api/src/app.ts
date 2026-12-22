@@ -1,4 +1,5 @@
 import { getHealth } from "@racha/contracts";
+import { createDb } from "@racha/db";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { AppEnv } from "./env";
@@ -6,7 +7,7 @@ import { ApiError, errorJson, logFailure } from "./errors";
 import type { CurrentAccount } from "./middleware/auth";
 import { rateLimit } from "./middleware/rate-limit";
 import { arenasRoutes } from "./modules/arenas";
-import { billingRoutes } from "./modules/billing";
+import { billingRoutes, hasStuckPayment } from "./modules/billing";
 import { bookingsRoutes } from "./modules/bookings";
 import { eventsRoutes } from "./modules/events";
 import { getCurrentAccount, handleAuth } from "./modules/identity";
@@ -70,6 +71,14 @@ export function createApp({
   app.get("/api/auth/get-session", rateLimit("RATE_LIMIT_READ"), handleAuth);
   app.on(["GET", "POST"], "/api/auth/*", rateLimit("RATE_LIMIT_LOGIN"), handleAuth);
   registerRoutes(app, ROUTES, currentAccount);
+
+  // Para o monitor externo (docs/operacao.md), e não para a tela: por isso fica fora do
+  // contrato. Diz só se há algo parado. Banco fora do ar vira 500, que também avisa.
+  app.get("/api/health/payments", rateLimit("RATE_LIMIT_READ"), async (c) =>
+    (await hasStuckPayment(createDb(c.env.DB), Date.now()))
+      ? c.json({ status: "problema" }, 503)
+      : c.json({ status: "ok" }),
+  );
 
   for (const page of DYNAMIC_PAGES) {
     app.get(`${page}/:id`, (c) =>

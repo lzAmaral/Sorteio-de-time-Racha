@@ -956,6 +956,64 @@ describe("cron", () => {
   });
 });
 
+describe("alerta de pagamento parado", () => {
+  const health = async (method = "GET") => {
+    const response = await as(null).request("/api/health/payments", { method }, env);
+    return { status: response.status, text: await response.text() };
+  };
+  const ok = { status: 200, text: '{"status":"ok"}' };
+  const problem = { status: 503, text: '{"status":"problema"}' };
+
+  it("sem nada parado, está tudo bem: pendente, vencida, paga e reembolsada", async () => {
+    expect(await health()).toEqual(ok);
+    await buy();
+    const [paid, refunded] = [await buy(), await buy()];
+    await notify(paid.charge);
+    await notify(refunded.charge);
+    await notify(refunded.charge, { event: "transparent.refunded", status: "REFUNDED" });
+    wait(DAY);
+    expect(await health()).toEqual(ok);
+  });
+
+  it("entrega que falhou avisa depois de 10 minutos e para quando a repetição resolve", async () => {
+    const { charge } = await buy();
+    const init = signed(JSON.stringify(delivery(charge)));
+    await without("entitlements", async () => {
+      expect((await deliver(init)).status).toBe(500);
+    });
+    wait(10 * MINUTE - 1);
+    expect(await health()).toEqual(ok);
+    wait(1);
+    expect(await health()).toEqual(problem);
+    // O monitor pode consultar só o cabeçalho.
+    expect(await health("HEAD")).toEqual({ status: 503, text: "" });
+
+    expect(await deliver(init)).toEqual(received);
+    expect(await health()).toEqual(ok);
+  });
+
+  it("entrega recusada por valor diferente continua avisando", async () => {
+    const { charge } = await buy();
+    expect((await notify({ ...charge, amount: 1 })).status).toBe(400);
+    wait(DAY);
+    expect(await health()).toEqual(problem);
+  });
+
+  it("compra paga sem período avisa na hora", async () => {
+    const { purchase, charge } = await buy();
+    await notify(charge);
+    expect(await health()).toEqual(ok);
+    await db.delete(entitlements).where(eq(entitlements.purchaseId, purchase.id));
+    expect(await health()).toEqual(problem);
+  });
+
+  it("banco fora do ar também não responde 200", async () => {
+    await without("webhook_events", async () => {
+      expect((await health()).status).toBe(500);
+    });
+  });
+});
+
 describe("no Worker de verdade", () => {
   const send = async (init: RequestInit) =>
     (await server.fetch("/api/billing/webhook", init as {})).status;

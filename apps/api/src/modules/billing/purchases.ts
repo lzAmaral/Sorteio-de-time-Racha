@@ -2,8 +2,22 @@ import { BILLING_PLANS } from "@racha/contracts";
 import type { BillingPlan, Purchase, PurchaseInput } from "@racha/contracts";
 import { newId, selectRows } from "@racha/db";
 import type { Db } from "@racha/db";
-import { purchases } from "@racha/db/billing";
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, min, or, sql } from "drizzle-orm";
+import { entitlements, purchases, webhookEvents } from "@racha/db/billing";
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  min,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import { ApiError, logFailure } from "../../errors";
 import { recordEvent } from "../events";
 import { CHARGE_TTL_MS, chargeStatus, createCharge } from "./abacatepay";
@@ -220,4 +234,42 @@ export async function recoverPayments(
       logFailure(error);
     }
   }
+}
+
+/** Tempo para uma entrega que falhou se resolver sozinha, na repetição da AbacatePay. */
+const WEBHOOK_GRACE_MS = 10 * 60_000;
+
+/**
+ * Há pagamento parado, que pede alguém olhando? Vale para entrega de webhook recebida e não
+ * processada e para compra paga sem período. Só responde sim ou não: a rota é pública. O que
+ * fazer está em docs/operacao.md.
+ */
+export async function hasStuckPayment(db: Db, now: number): Promise<boolean> {
+  const unprocessed = db
+    .select({ id: webhookEvents.id })
+    .from(webhookEvents)
+    .where(
+      and(
+        isNull(webhookEvents.processedAt),
+        lte(webhookEvents.receivedAt, now - WEBHOOK_GRACE_MS),
+      ),
+    );
+  const withoutPeriod = db
+    .select({ id: purchases.id })
+    .from(purchases)
+    .where(
+      and(
+        eq(purchases.status, "paga"),
+        notExists(
+          db
+            .select({ id: entitlements.id })
+            .from(entitlements)
+            .where(eq(entitlements.purchaseId, purchases.id)),
+        ),
+      ),
+    );
+  const { stuck } = await db.get<{ stuck: number }>(
+    sql`select ${or(exists(unprocessed), exists(withoutPeriod))} as stuck`,
+  );
+  return stuck === 1;
 }

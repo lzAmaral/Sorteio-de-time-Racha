@@ -9,6 +9,7 @@ import { receiveDelivery } from "./webhook";
 
 export { arenaPaidUntil } from "./entitlements";
 export { purchaseArenaId } from "./ownership";
+export { hasStuckPayment } from "./purchases";
 
 /** Sem as variáveis da AbacatePay, só a compra e o webhook respondem erro (502). */
 function requireAbacatePay(env: Bindings) {
