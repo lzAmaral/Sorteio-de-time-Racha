@@ -5,6 +5,7 @@ import type { Db } from "@racha/db";
 import { purchases } from "@racha/db/billing";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import { ApiError, logFailure } from "../../errors";
+import { recordEvent } from "../events";
 import { CHARGE_TTL_MS, chargeStatus, createCharge } from "./abacatepay";
 import type { AbacatePay } from "./abacatepay";
 import { arenaPaidUntil, releasePeriod, revokePeriod } from "./entitlements";
@@ -63,7 +64,7 @@ export async function buy(
   if (purchase.status === "pendente" && !purchase.chargeId) {
     const charge = await createCharge(config, purchase);
     // Só a primeira cobrança vale. O código de outra nunca chega a ser mostrado.
-    await db
+    const saved = await db
       .update(purchases)
       .set({
         chargeId: charge.id,
@@ -71,7 +72,9 @@ export async function buy(
         expiresAt: charge.expiresAt,
         updatedAt: now,
       })
-      .where(and(eq(purchases.id, purchase.id), isNull(purchases.chargeId)));
+      .where(and(eq(purchases.id, purchase.id), isNull(purchases.chargeId)))
+      .returning({ id: purchases.id });
+    if (saved.length > 0) await recordEvent(db, { name: "pix_gerado", arenaId }, now);
   }
   return purchase.id;
 }

@@ -2,13 +2,14 @@ import type { Account, Purchase } from "@racha/contracts";
 import { utcToLocal } from "@racha/core";
 import { createDb } from "@racha/db";
 import type { Db } from "@racha/db";
-import { entitlements, purchases, webhookEvents } from "@racha/db/schema";
+import { entitlements, purchases, usageEvents, webhookEvents } from "@racha/db/schema";
 import { eq } from "drizzle-orm";
 import { inspect } from "node:util";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/env";
 import { arenaPaidUntil, recoverPendingPayments } from "../src/modules/billing";
+import { revokePeriod } from "../src/modules/billing/entitlements";
 import { delivery, fakeAbacatePay, PAYER, SECRETS, signed } from "./support/abacatepay";
 import { seedArena } from "./support/seed";
 import type { Seed } from "./support/seed";
@@ -605,6 +606,20 @@ describe("prazo da quadra", () => {
   });
 });
 
+describe("métricas", () => {
+  it("conta Pix gerado e mensalidade paga uma vez, mesmo com tudo repetido", async () => {
+    const body = order();
+    const [first] = await Promise.all([post(body), post(body), post(body)]);
+    const charge = abacate.chargeOf(first!.body.id);
+    await Promise.all([notify(charge), notify(charge), notify(charge)]);
+    await notify(charge);
+    const names = (
+      await db.select().from(usageEvents).where(eq(usageEvents.arenaId, mine.arenaId))
+    ).map(({ name }) => name);
+    expect(names.sort()).toEqual(["mensalidade_paga", "pix_gerado"]);
+  });
+});
+
 describe("dinheiro devolvido", () => {
   const refund = { event: "transparent.refunded", status: "REFUNDED" };
 
@@ -633,6 +648,34 @@ describe("dinheiro devolvido", () => {
     expect(await notify(charge)).toEqual(received);
     expect(await periods()).toEqual([]);
     expect((await stored(purchase.id)).status).toBe("reembolsada");
+  });
+
+  it("queda antes de retirar o período não marca o reembolso como processado", async () => {
+    const { purchase, charge } = await buy();
+    await notify(charge);
+    await db.delete(webhookEvents);
+    await db.insert(webhookEvents).values({
+      id: "reembolso",
+      event: "transparent.refunded",
+      chargeId: charge.id,
+      receivedAt: NOW,
+    });
+    // O prazo muda entre ler e gravar, e o banco cai antes da segunda tentativa.
+    const batch = db.batch.bind(db);
+    vi.spyOn(db, "batch")
+      .mockImplementationOnce(async (queries) => {
+        await db.update(entitlements).set({ endsAt: NOW + 60 * DAY });
+        return batch(queries);
+      })
+      .mockRejectedValueOnce(new Error("queda"));
+    const settlement = { chargeId: charge.id, eventId: "reembolso", now: NOW };
+    await expect(revokePeriod(db, await stored(purchase.id), settlement)).rejects.toThrow("queda");
+    expect(await periods()).toHaveLength(1);
+    expect(await events()).toMatchObject([{ processedAt: null }]);
+
+    await revokePeriod(db, await stored(purchase.id), settlement);
+    expect(await periods()).toHaveLength(0);
+    expect(await events()).toMatchObject([{ processedAt: NOW }]);
   });
 
   it("disputa aberta mantém o acesso; ganha não soma outro período", async () => {

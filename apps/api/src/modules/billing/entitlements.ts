@@ -4,6 +4,7 @@ import type { Db } from "@racha/db";
 import { entitlements, purchases, webhookEvents } from "@racha/db/billing";
 import { and, eq, gte, inArray, lt, max, ne, not, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import { recordEvent } from "../events";
 
 /*
  * Único lugar que libera e retira período de uma compra. Cada tentativa é um `batch`, uma
@@ -78,10 +79,13 @@ export async function releasePeriod(
           updatedAt: now,
         })
         .where(and(payable, hasPeriod(purchaseId))),
-      finishEvent(db, eventId, purchaseId, now),
+      finishEvent(db, eventId, purchaseId, ["paga", "reembolsada"], now),
       db.select({ status: purchases.status }).from(purchases).where(eq(purchases.id, purchaseId)),
     ]);
-    if (released.length > 0) return true;
+    if (released.length > 0) {
+      await recordEvent(db, { name: "mensalidade_paga", arenaId }, now);
+      return true;
+    }
     if (!current || !PAYABLE.includes(current.status)) return false;
   }
   throw new Error("Período não liberado: o prazo da quadra mudou em todas as tentativas");
@@ -141,7 +145,7 @@ export async function revokePeriod(
             not(hasPeriod(purchaseId)),
           ),
         ),
-      finishEvent(db, eventId, purchaseId, now),
+      finishEvent(db, eventId, purchaseId, ["reembolsada"], now),
       db.select({ status: purchases.status }).from(purchases).where(eq(purchases.id, purchaseId)),
     ]);
     if (current?.status === "reembolsada") return;
@@ -160,13 +164,22 @@ const lastEnd = (db: Db, arenaId: string) =>
 const hasPeriod = (purchaseId: string): SQL =>
   sql`exists (select 1 from ${entitlements} where ${entitlements.purchaseId} = ${purchaseId})`;
 
-/** Só marca como processado se a compra chegou a um estado final nesta transação ou antes. */
-const finishEvent = (db: Db, eventId: string | null, purchaseId: string, now: number) =>
+/**
+ * Só marca como processado se a compra chegou, nesta transação ou antes, a um estado que
+ * resolve o evento. "Paga" não resolve um reembolso: o período ainda precisa sair.
+ */
+const finishEvent = (
+  db: Db,
+  eventId: string | null,
+  purchaseId: string,
+  settled: StoredPurchase["status"][],
+  now: number,
+) =>
   db
     .update(webhookEvents)
     .set({ processedAt: now })
     .where(
       sql`${webhookEvents.id} = ${eventId} and ${webhookEvents.processedAt} is null
         and exists (select 1 from ${purchases} where ${purchases.id} = ${purchaseId}
-          and ${purchases.status} in ('paga', 'reembolsada'))`,
+          and ${inArray(purchases.status, settled)})`,
     );
