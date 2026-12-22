@@ -120,6 +120,38 @@ endereço de retorno no Google. Trocar o `BETTER_AUTH_SECRET` desconecta todo mu
 Na sua máquina, copie `apps/api/.dev.vars.example` para `apps/api/.dev.vars` e preencha. Para
 entrar sem o Google, deixe o `dev:api` rodando e use `node apps/api/test/support/session.ts`.
 
+### Mensalidade (AbacatePay)
+
+A quadra paga por Pix, pela API v2 da AbacatePay. Sem as variáveis abaixo, só a compra fica
+fora do ar. No painel dela, com o **Modo Teste** ligado para testar ou desligado para valer:
+
+1. **Integração → API → Nova chave**: versão v2, permissões `TRANSPARENT:CREATE` e
+   `TRANSPARENT:READ`.
+2. **Integração → Webhooks → Criar webhook**: versão v2, URL
+   `https://endereco-publico/api/billing/webhook`, secret gerado com `openssl rand -hex 32` e os
+   eventos `transparent.completed`, `transparent.refunded`, `transparent.disputed` e
+   `transparent.lost`.
+3. Grave cada valor. A chave de assinatura é a que aparece na
+   [documentação](https://docs.abacatepay.com/pages/notificacoes/seguranca), igual para todos.
+
+```bash
+npm exec --workspace=@racha/api -- wrangler secret put ABACATEPAY_API_KEY
+npm exec --workspace=@racha/api -- wrangler secret put ABACATEPAY_WEBHOOK_SECRET
+npm exec --workspace=@racha/api -- wrangler secret put ABACATEPAY_WEBHOOK_HMAC_KEY
+```
+
+Chave e webhook precisam ser do mesmo ambiente: ao ir para produção, crie os dois de novo e
+troque as variáveis. Na sua máquina, elas ficam em `apps/api/.dev.vars` (modelo em
+`.dev.vars.example`).
+
+Se o webhook falhar, um cron confere as compras em aberto a cada 5 minutos. Para liberar uma
+quadra que pagou por fora, como em um link de pagamento:
+
+```bash
+npm run liberar -- arena-do-ze 3            # 3 meses, no banco local
+npm run liberar -- arena-do-ze 3 --remote   # produção; exige `wrangler login`
+```
+
 ## Voltando uma versão
 
 ```bash
