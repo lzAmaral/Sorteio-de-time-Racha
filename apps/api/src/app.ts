@@ -15,7 +15,7 @@ import { rachasRoutes } from "./modules/rachas";
 import { registerRoutes } from "./register";
 import { route } from "./route";
 import type { Route } from "./route";
-import { SECURITY_HEADERS } from "./security-headers";
+import { API_CSP, FALLBACK_CSP, SECURITY_HEADERS } from "./security-headers";
 
 /**
  * Páginas com parte dinâmica na URL (`/q/:slug`, `/r/:token`, `/reserva/:token`).
@@ -54,7 +54,13 @@ export function createApp({
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
       c.header(name, value);
     }
-    if (isApi(c.req.path)) c.header("Cache-Control", "no-store");
+    if (isApi(c.req.path)) {
+      c.header("Content-Security-Policy", API_CSP);
+      c.header("Cache-Control", "no-store");
+    } else if (!c.res.headers.has("Content-Security-Policy")) {
+      // Página vem dos arquivos já com a CSP dela, com o hash de cada script.
+      c.header("Content-Security-Policy", FALLBACK_CSP);
+    }
   });
 
   app.use(
