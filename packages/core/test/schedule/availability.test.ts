@@ -8,7 +8,13 @@ import {
   utcToLocal,
   weekdayOf,
 } from "../../src/schedule";
-import type { AvailabilityContext, Interval, OpeningHours, Weekday } from "../../src/schedule";
+import type {
+  AvailabilityContext,
+  Interval,
+  LocalDateTime,
+  OpeningHours,
+  Weekday,
+} from "../../src/schedule";
 import { seededRng } from "../../src/random";
 import { at, between, expectCode } from "./helpers";
 
@@ -80,6 +86,19 @@ describe("availableStarts", () => {
     expect(starts({ openingHours: sameDay })).toEqual(["11:00", "11:30", "12:00"]);
     const midnight = [day(5, "23:00", "00:00"), day(6, "00:00", "02:00")];
     expect(starts({ openingHours: midnight })).toEqual(["23:00", "23:30"]);
+  });
+
+  it("reserva de 24h na madrugada alcança o segundo dia seguinte", () => {
+    const openingHours = [
+      day(5, "23:30", "01:00"),
+      day(6, "01:00", "00:00"),
+      day(0, "00:00", "00:30"),
+    ];
+    expect(starts({ openingHours, durationMinutes: 24 * 60 })).toEqual([
+      "23:30",
+      "2026-12-26 00:00",
+      "2026-12-26 00:30",
+    ]);
   });
 
   it("não atravessa o intervalo entre faixas separadas", () => {
@@ -210,8 +229,14 @@ describe("availableStarts", () => {
       const now = from + pick(12 * 60) * 60_000;
 
       // Oráculo independente: compara textos de hora local, bloco a bloco.
+      const seen = new Map<number, LocalDateTime>();
+      const localAt = (instant: number) => {
+        const local = seen.get(instant) ?? utcToLocal(instant, timeZone);
+        seen.set(instant, local);
+        return local;
+      };
       const covers = (range: OpeningHours, instant: number, openedYesterday: boolean) => {
-        const local = utcToLocal(instant, timeZone);
+        const local = localAt(instant);
         const wraps = range.end <= range.start;
         if (openedYesterday) {
           const yesterday = weekdayOf(addDays(local.date, -1));
@@ -231,7 +256,7 @@ describe("availableStarts", () => {
         return startsAt >= now && busy.every((b) => b.endsAt <= startsAt || b.startsAt >= endsAt);
       };
       const belongsToDate = (instant: number) => {
-        const local = utcToLocal(instant, timeZone).date;
+        const local = localAt(instant).date;
         return openingHours.some(
           (r) =>
             (local === date && covers(r, instant, false)) ||
