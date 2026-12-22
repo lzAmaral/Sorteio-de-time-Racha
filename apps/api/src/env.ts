@@ -1,5 +1,14 @@
 import type { Account } from "@racha/contracts";
 
+/** Limites por aparelho (wrangler.jsonc). */
+export type RateLimitName =
+  | "RATE_LIMIT_READ"
+  | "RATE_LIMIT_WRITE"
+  | "RATE_LIMIT_BOOKING"
+  | "RATE_LIMIT_LOGIN"
+  | "RATE_LIMIT_PURCHASE"
+  | "RATE_LIMIT_EVENT";
+
 export type Bindings = {
   /** Arquivos estáticos gerados pelo Next (`apps/web/out`). */
   ASSETS: Fetcher;
@@ -17,6 +26,9 @@ export type Bindings = {
   ABACATEPAY_API_KEY?: string;
   ABACATEPAY_WEBHOOK_SECRET?: string;
   ABACATEPAY_WEBHOOK_HMAC_KEY?: string;
+} & {
+  /** Opcionais: sem um deles, a API responde sem aquele limite. */
+  [Name in RateLimitName]?: RateLimit;
 };
 
 export type AppEnv = {

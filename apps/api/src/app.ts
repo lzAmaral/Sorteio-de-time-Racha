@@ -4,6 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { AppEnv } from "./env";
 import { ApiError, errorJson, logFailure } from "./errors";
 import type { CurrentAccount } from "./middleware/auth";
+import { rateLimit } from "./middleware/rate-limit";
 import { arenasRoutes } from "./modules/arenas";
 import { billingRoutes } from "./modules/billing";
 import { bookingsRoutes } from "./modules/bookings";
@@ -65,7 +66,9 @@ export function createApp({
     }),
   );
 
-  app.on(["GET", "POST"], "/api/auth/*", handleAuth);
+  // Saber quem entrou acontece a cada tela, e não é tentativa de entrar.
+  app.get("/api/auth/get-session", rateLimit("RATE_LIMIT_READ"), handleAuth);
+  app.on(["GET", "POST"], "/api/auth/*", rateLimit("RATE_LIMIT_LOGIN"), handleAuth);
   registerRoutes(app, ROUTES, currentAccount);
 
   for (const page of DYNAMIC_PAGES) {

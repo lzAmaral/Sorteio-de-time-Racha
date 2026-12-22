@@ -21,11 +21,13 @@ const NO_SECRETS = Object.fromEntries(
 /**
  * Sobe o Worker de verdade (workerd), com o wrangler.jsonc de produção e um D1 local
  * vazio, já migrado. O banco vive só durante o teste e não é o do `npm run dev:api`.
+ * `limitPeriod` encurta a janela dos limites por aparelho, para um teste ver a contagem voltar.
  */
 export async function startWorker({
   useBuild = false,
   vars = {},
-}: { useBuild?: boolean; vars?: Record<string, string> } = {}) {
+  limitPeriod = 60,
+}: { useBuild?: boolean; vars?: Record<string, string>; limitPeriod?: 10 | 60 } = {}) {
   const site = useBuild
     ? join(root, "../web/out")
     : mkdtempSync(join(tmpdir(), "racha-site-"));
@@ -42,6 +44,10 @@ export async function startWorker({
         config: {
           ...rawConfig,
           build: undefined,
+          ratelimits: rawConfig.ratelimits?.map(({ simple, ...limit }) => ({
+            ...limit,
+            simple: { ...simple, period: limitPeriod },
+          })),
           assets: { ...rawConfig.assets, directory: site },
         },
         secrets: { ...NO_SECRETS, ...vars },
