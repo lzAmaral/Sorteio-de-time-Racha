@@ -9,6 +9,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import type * as z from "zod";
 import { ApiError } from "../../errors";
 import { busyIntervals } from "../bookings";
+import { recordEvent } from "../events";
 import { isPaid, readArena } from "./read";
 import { isReservedSlug, slugCandidates } from "./slug";
 
@@ -32,7 +33,12 @@ export async function createArena(
         .from(arenas)
         .where(and(eq(arenas.ownerId, ownerId), eq(arenas.requestId, data.requestId))),
     ]);
-    if (saved) return saved.id;
+    if (!saved) continue;
+    // Pedido repetido encontra a arena de antes, com outro ID, e não conta de novo.
+    if (saved.id === arena.id) {
+      await recordEvent(db, { name: "quadra_criada", arenaId: arena.id }, now);
+    }
+    return saved.id;
   }
   throw new Error("Nenhum endereço livre para a arena");
 }
@@ -72,10 +78,14 @@ export async function publishArena(db: Db, arenaId: string, now: number): Promis
     throw new ApiError("arena_incomplete", `Para publicar, falta: ${missing.join("; ")}.`);
   }
   if (!isPaid(arena.paidUntil, now)) throw new ApiError("subscription_required");
-  await db
+  const published = await db
     .update(arenas)
     .set({ publishedAt: now, updatedAt: now })
-    .where(and(eq(arenas.id, arenaId), isNull(arenas.publishedAt)));
+    .where(and(eq(arenas.id, arenaId), isNull(arenas.publishedAt)))
+    .returning({ id: arenas.id });
+  if (published.length > 0) {
+    await recordEvent(db, { name: "pagina_publicada", arenaId }, now);
+  }
 }
 
 function missingToPublish({ pix, courts }: Arena): string[] {

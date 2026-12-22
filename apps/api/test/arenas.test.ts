@@ -5,6 +5,7 @@ import type { Weekday } from "@racha/core";
 import { createDb, newId } from "@racha/db";
 import type { Db } from "@racha/db";
 import { arenas, bookings, courts, entitlements, openingHours, priceRules } from "@racha/db/schema";
+import { usageEvents } from "@racha/db/events";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import app from "../src";
@@ -375,6 +376,28 @@ describe("publicar", () => {
     const { arena } = await published();
     await db.delete(entitlements).where(eq(entitlements.arenaId, arena.id));
     expect(await publish(arena.id)).toEqual({ status: 200, body: { ...arena, paidUntil: null } });
+  });
+});
+
+describe("métricas", () => {
+  const eventsOf = async (arenaId: string) =>
+    (await db.select().from(usageEvents).where(eq(usageEvents.arenaId, arenaId)))
+      .map(({ name }) => name)
+      .sort();
+
+  it("conta cadastro e publicação uma vez, mesmo com envios repetidos", async () => {
+    const input = arenaInput({ pix: PIX });
+    const [first] = await Promise.all(
+      Array.from({ length: 5 }, () => call<Arena>("POST", "/api/arenas", input)),
+    );
+    const { id } = first!.body;
+    expect(await eventsOf(id)).toEqual(["quadra_criada"]);
+
+    await addCourt(id);
+    await pay(id);
+    await Promise.all([publish(id), publish(id), publish(id)]);
+    await publish(id);
+    expect(await eventsOf(id)).toEqual(["pagina_publicada", "quadra_criada"]);
   });
 });
 

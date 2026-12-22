@@ -151,8 +151,8 @@ app.
 
 ### Implementar uma rota da API
 
-Toda rota da [arquitetura](docs/03-arquitetura.md#contratos-da-api) já existe e responde
-`501`. Para dar código a ela, troque `notImplemented` no módulo dono:
+Toda rota da [arquitetura](docs/03-arquitetura.md#contratos-da-api) já existe. As que ainda não
+têm código respondem `501`. Para dar código a uma, troque `notImplemented` no módulo dono:
 
 ```ts
 // apps/api/src/modules/arenas/index.ts
