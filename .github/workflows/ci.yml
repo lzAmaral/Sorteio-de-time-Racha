@@ -3,12 +3,17 @@ name: CI
 on:
   push:
     branches: [master]
+  # `pull_request` (nunca `pull_request_target`): PR de fork roda sem segredos.
   pull_request:
     branches: [master]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Na master a fila espera: um push novo não interrompe um deploy no meio.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ci:
@@ -19,10 +24,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Configura Node 20 (com cache de npm)
+      - name: Configura Node 24 (com cache de npm)
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - name: Instala dependências
@@ -36,3 +41,49 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Testa o Worker com o site gerado
+        run: npm run test:build --workspace=@racha/api
+
+  deploy:
+    name: Deploy
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Confere o segredo da Cloudflare
+        id: segredo
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "existe=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "existe=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Deploy pulado::O segredo CLOUDFLARE_API_TOKEN não existe, então nada foi publicado. Veja \"Publicando\" no README."
+          fi
+
+      - name: Checkout
+        if: steps.segredo.outputs.existe == 'true'
+        uses: actions/checkout@v4
+
+      - name: Configura Node 24 (com cache de npm)
+        if: steps.segredo.outputs.existe == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instala dependências
+        if: steps.segredo.outputs.existe == 'true'
+        run: npm ci
+
+      - name: Gera o site e publica o Worker
+        if: steps.segredo.outputs.existe == 'true'
+        run: npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://vaiterracha.app' }}
