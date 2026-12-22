@@ -11,6 +11,7 @@ import { HoursStep } from "./hours-step";
 import { Overview } from "./overview";
 import { PixStep } from "./pix-step";
 import { PricesStep } from "./prices-step";
+import { RecurringStep } from "./recurring-step";
 import { RulesStep } from "./rules-step";
 import type { StepProps } from "./use-step-form";
 
@@ -18,6 +19,7 @@ const STEP_SCREEN: Record<StepId, (props: StepProps) => React.ReactNode> = {
   quadra: ArenaStep,
   horarios: HoursStep,
   precos: PricesStep,
+  mensalistas: RecurringStep,
   pix: PixStep,
   regras: RulesStep,
 };

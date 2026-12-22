@@ -2,10 +2,10 @@ import type { Arena } from "@racha/contracts";
 import { unpricedOpeningHours } from "@racha/core";
 
 /**
- * Os passos do cadastro, na ordem. O dos mensalistas entra entre `precos` e `pix`: precisa
- * das quadras e dos preços já salvos.
+ * Os passos do cadastro, na ordem. `mensalistas` vem depois de `precos` porque precisa das
+ * quadras e dos preços já salvos.
  */
-export const STEPS = ["quadra", "horarios", "precos", "pix", "regras"] as const;
+export const STEPS = ["quadra", "horarios", "precos", "mensalistas", "pix", "regras"] as const;
 
 export type StepId = (typeof STEPS)[number];
 
@@ -13,6 +13,7 @@ export const STEP_NAME: Record<StepId, string> = {
   quadra: "Sua quadra",
   horarios: "Quadras e horários",
   precos: "Preço",
+  mensalistas: "Horários fixos",
   pix: "Pix do aluguel",
   regras: "Regras",
 };
