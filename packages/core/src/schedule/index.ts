@@ -16,3 +16,7 @@ export {
   utcToLocal,
   weekdayOf,
 } from "./time";
+export { checkOpeningHours, checkPriceRules } from "./ranges";
+export { availableStarts, canBook } from "./availability";
+export type { AvailabilityContext, AvailableStart } from "./availability";
+export { BLOCK_MINUTES, bookingBlocks } from "./blocks";
