@@ -88,6 +88,11 @@ export const bookings = sqliteTable(
     index("bookings_court_starts_idx").on(table.courtId, table.startsAt),
     index("bookings_arena_status_idx").on(table.arenaId, table.status),
     index("bookings_recurring_idx").on(table.recurringBookingId),
+    // Só os pedidos sem resposta. Os limites contam os que estão no prazo a cada pedido novo, e
+    // sem este índice leriam a tabela toda.
+    index("bookings_pending_idx")
+      .on(table.expiresAt)
+      .where(sql`${table.status} = 'solicitada'`),
     foreignKey({
       columns: [table.arenaId, table.courtId],
       foreignColumns: [courts.arenaId, courts.id],
