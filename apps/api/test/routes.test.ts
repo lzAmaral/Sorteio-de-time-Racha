@@ -12,6 +12,7 @@ import { bookingsRoutes } from "../src/modules/bookings";
 import { occupyRecurringSlots } from "../src/modules/bookings/slots";
 import { billingRoutes } from "../src/modules/billing";
 import { eventsRoutes } from "../src/modules/events";
+import { rachasRoutes } from "../src/modules/rachas";
 import { registerRoutes } from "../src/register";
 import { route } from "../src/route";
 import { seedArena } from "./support/seed";
@@ -168,9 +169,13 @@ const isOpen = ({ access }: Endpoint) => access === "public" || access === "sign
 const pending = ENDPOINTS.filter(({ path }) => path !== "/api/health");
 /** Módulos prontos: o comportamento deles é conferido no teste de cada um. */
 const READY = new Set(
-  [...arenasRoutes, ...bookingsRoutes, ...billingRoutes, ...eventsRoutes].map(
-    ({ endpoint }) => endpoint,
-  ),
+  [
+    ...arenasRoutes,
+    ...bookingsRoutes,
+    ...rachasRoutes,
+    ...billingRoutes,
+    ...eventsRoutes,
+  ].map(({ endpoint }) => endpoint),
 );
 /** As que ainda respondem 501. */
 const unfinished = pending.filter((endpoint) => !READY.has(endpoint));
