@@ -11,7 +11,10 @@ const root = join(import.meta.dirname, "../..");
  * Sobe o Worker de verdade (workerd), com o wrangler.jsonc de produção e um D1 local
  * vazio, já migrado. O banco vive só durante o teste e não é o do `npm run dev:api`.
  */
-export async function startWorker({ useBuild = false } = {}) {
+export async function startWorker({
+  useBuild = false,
+  vars = {},
+}: { useBuild?: boolean; vars?: Record<string, string> } = {}) {
   const site = useBuild
     ? join(root, "../web/out")
     : mkdtempSync(join(tmpdir(), "racha-site-"));
@@ -28,6 +31,7 @@ export async function startWorker({ useBuild = false } = {}) {
         config: {
           ...rawConfig,
           build: undefined,
+          vars,
           assets: { ...rawConfig.assets, directory: site },
         },
       },
@@ -39,6 +43,7 @@ export async function startWorker({ useBuild = false } = {}) {
 
   return {
     fetch: server.fetch,
+    scheduled: worker.scheduled,
     env: await worker.getEnv(),
     async close() {
       await server.close();

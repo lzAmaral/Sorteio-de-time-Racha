@@ -9,6 +9,7 @@ import { createApp, ROUTES } from "../src/app";
 import { ApiError } from "../src/errors";
 import { arenasRoutes } from "../src/modules/arenas";
 import { occupyRecurringSlots } from "../src/modules/bookings/slots";
+import { billingRoutes } from "../src/modules/billing";
 import { eventsRoutes } from "../src/modules/events";
 import { registerRoutes } from "../src/register";
 import { route } from "../src/route";
@@ -165,7 +166,9 @@ const errorOf = (code: contracts.ErrorCode) => ({
 const isOpen = ({ access }: Endpoint) => access === "public" || access === "signed";
 const pending = ENDPOINTS.filter(({ path }) => path !== "/api/health");
 /** Módulos prontos: o comportamento deles é conferido no teste de cada um. */
-const READY = new Set([...arenasRoutes, ...eventsRoutes].map(({ endpoint }) => endpoint));
+const READY = new Set(
+  [...arenasRoutes, ...billingRoutes, ...eventsRoutes].map(({ endpoint }) => endpoint),
+);
 /** As que ainda respondem 501. */
 const unfinished = pending.filter((endpoint) => !READY.has(endpoint));
 const open = unfinished.filter(isOpen);

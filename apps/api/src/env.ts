@@ -13,6 +13,10 @@ export type Bindings = {
   BETTER_AUTH_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** AbacatePay (mensalidade). Faltando uma das três, só a compra fica fora do ar. */
+  ABACATEPAY_API_KEY?: string;
+  ABACATEPAY_WEBHOOK_SECRET?: string;
+  ABACATEPAY_WEBHOOK_HMAC_KEY?: string;
 };
 
 export type AppEnv = {

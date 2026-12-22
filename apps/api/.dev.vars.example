@@ -1,11 +1,19 @@
-# Login do dono na sua máquina. Copie para `.dev.vars`, que o Git ignora, e preencha.
-# Como criar a credencial: README, "Login com Google".
+# Copie para `.dev.vars`, que o Git ignora, para usar no `npm run dev:api`.
+# Em produção, cada uma vai com `wrangler secret put NOME`.
 
+# --- Login do dono (README, "Login com Google"). Faltando uma, só o login fica fora do ar.
 PUBLIC_URL=http://localhost:8787
-
 # Gere com: openssl rand -base64 32
 BETTER_AUTH_SECRET=
-
 # Para entrar sem o Google, qualquer texto serve: veja test/support/session.ts.
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
+
+# --- AbacatePay (README, "Mensalidade"). Faltando uma, só a compra fica fora do ar.
+# Chave de API v2. `abc_dev_…` é o Modo Teste; `abc_prod_…` move dinheiro de verdade.
+ABACATEPAY_API_KEY=
+# O valor que você criou no campo Secret do webhook.
+ABACATEPAY_WEBHOOK_SECRET=
+# Chave de assinatura da AbacatePay, igual para todas as contas. Está em
+# https://docs.abacatepay.com/pages/notificacoes/seguranca
+ABACATEPAY_WEBHOOK_HMAC_KEY=
