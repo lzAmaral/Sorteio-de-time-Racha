@@ -2,7 +2,9 @@
 
 Meta: **R$ 1.000 em mensalidades de quadras até 21/01, 23h59**. Decisões de base:
 [ADR-0007](decisoes/ADR-0007-monetizar-no-desafio.md) (o que vender) e
-[ADR-0008](decisoes/ADR-0008-monolito-modular.md) (como modular).
+[ADR-0008](decisoes/ADR-0008-monolito-modular.md) (como modular). Pesquisas:
+[maior dor do mercado](pesquisa/03-dor-do-mercado.md) e
+[bibliotecas de UI](pesquisa/04-bibliotecas-ui.md).
 
 ## O fluxo que precisa funcionar
 
@@ -18,7 +20,7 @@ Meta: **R$ 1.000 em mensalidades de quadras até 21/01, 23h59**. Decisões de ba
 | Até | Precisa ser verdade | Se não for |
 |---|---|---|
 | 23/12 | Produto certo inscrito e app no ar em endereço provisório | Parar o resto e resolver |
-| 28/12 | Uma quadra real cadastrada recebe uma reserva de teste | Cortar horários fixos do lançamento |
+| 28/12 | Uma quadra real cadastrada recebe uma reserva de teste | Cortar a T12 e a visão de semana; horário fixo fica |
 | 31/12 | Um Pix real pagou uma mensalidade | Vender por link de pagamento e liberar o acesso à mão |
 | 08/01 | 3 quadras pagantes | Rever preço e oferta com quem recusou |
 | 21/01 | R$ 1.000: 5 quadras no trimestral ou 11 no mensal | — |
@@ -44,7 +46,7 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 | Onda | Em paralelo | Depende de |
 |---|---|---|
 | 1 | T01 deploy, T02 base, T03 regras de horário, T04 Pix | T02 entra depois da T01 |
-| 2 | T05 conta e quadra, T10 métricas | T01, T02, T03 |
+| 2 | T14 base de UI, depois T05 conta e quadra; T10 métricas | T01, T02, T03 |
 | 3 | T06 reserva pública, T07 agenda do dono, T08 mensalidade | T04, T05 |
 | 4 | T09 oferta, T11 pronto para vender | T06, T07, T08 |
 | 5 | T12 presença e sorteio | T06 |
@@ -86,6 +88,7 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 - [ ] Login com Google via better-auth; link por e-mail só depois do domínio próprio
 - [ ] Dono cadastra de 1 a 5 quadras, funcionamento, preços e chave Pix em até 5 minutos
 - [ ] Prévia da página antes de pagar
+- [ ] Mensalistas que já existem entram no cadastro, para a página não mostrar horário ocupado como livre
 - [ ] Teste: dono A recebe 404 ao ler ou alterar dados do dono B
 
 ### T06 — Reserva pelo celular, sem conta (versão mínima da #21)
@@ -93,7 +96,8 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 - [ ] Do link ao pedido de reserva em menos de 1 minuto
 - [ ] Mostra preço, regras de cancelamento e valor total antes de confirmar
 - [ ] Dois pedidos simultâneos para o mesmo horário: um entra, o outro recebe `409` (teste)
-- [ ] Pedido não confirmado expira e libera o horário
+- [ ] Pedido segura o horário, mostra o prazo ao cliente e, se não confirmado, expira e libera
+- [ ] Até 145 KB de JavaScript inicial; folha inferior e QR sob demanda
 - [ ] Cliente vê o Pix da quadra, avisa pelo WhatsApp e acompanha a reserva por link próprio
 - [ ] Tela diz que a reserva só vale após a confirmação da quadra
 - [ ] Página pública não revela quem reservou (teste sobre o JSON)
@@ -101,7 +105,10 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 ### T07 — Agenda do dono (versão mínima da #15)
 **Pastas:** `apps/api/src/modules/bookings/owner/`, `apps/web/features/agenda/`
 - [ ] Dia e semana legíveis no celular; pedidos pendentes em destaque
-- [ ] Confirmar, recusar, cancelar e marcar como pago com um toque
+- [ ] Confirmar, recusar, cancelar e marcar como pago com um toque; recusar e cancelar têm desfazer
+- [ ] Pedido chega ao dono pelo WhatsApp, com mensagem pronta enviada pelo cliente; notificação do navegador é extra
+- [ ] Aviso para conferir o Pix no extrato, não no comprovante
+- [ ] Botão "copiar horários livres de hoje" para mandar no WhatsApp
 - [ ] Reserva feita por telefone entra à mão e bloqueia o horário
 - [ ] Horário fixo ("toda quarta, 19h") criado uma vez, com aviso de conflito
 - [ ] Sem estoque, cantina ou relatório
@@ -134,7 +141,7 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 
 ### T11 — Pronto para vender (nova)
 **Pastas:** `docs/operacao.md`, `apps/api/src/middleware/`, `apps/web/e2e/`
-- [ ] Limite de pedidos por aparelho e telefone, para ninguém travar a agenda
+- [ ] Limite de pedidos por aparelho e telefone, para ninguém travar a agenda (antes da primeira quadra real)
 - [ ] Backup do D1 fora da Cloudflare, com restauração ensaiada
 - [ ] Alerta no celular quando `/api/health` cair ou webhook falhar
 - [ ] Revisão de segurança com foco em acesso entre quadras e webhook
@@ -152,6 +159,13 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 - [ ] Cadastro feito junto com o cliente, na visita
 - [ ] Lista de quadras da região com contato, resposta, objeção e próximo passo
 - [ ] Vídeos curtos mostrando a reserva de verdade, sem parecer anúncio
+
+### T14 — Base de UI (nova; antes da T05)
+**Pastas:** `apps/web/package.json`, `package-lock.json`, `apps/web/components/ui/`, `apps/web/app/globals.css`, `DESIGN.md`
+- [ ] `DESIGN.md` aprovado pelo dono, com referências e o que evitar
+- [ ] Componentes e pacotes da [pesquisa de UI](pesquisa/04-bibliotecas-ui.md) instalados, com textos em português
+- [ ] Next atualizado para a última 15.5; `shadcn` em `devDependencies`
+- [ ] Sorteio sem mudança de comportamento; JavaScript da home não cresce
 
 ## Fora do desafio
 
