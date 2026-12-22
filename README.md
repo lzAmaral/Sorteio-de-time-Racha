@@ -19,8 +19,9 @@ colete pra cada time e o resultado pronto pra mandar no zap.
 ```bash
 npm install
 npm run dev       # só o site, em http://localhost:3000
-npm test          # testes do domínio e do Worker
+npm test          # testes do domínio, dos contratos, do banco e do Worker
 npm run typecheck
+npm run boundaries  # confere quem importa quem entre os módulos
 npm run build     # gera o site estático em apps/web/out
 ```
 
@@ -31,6 +32,9 @@ npm run build     # o Worker serve o site já gerado
 npm run dev:api   # http://localhost:8787, API em /api/health
 ```
 
+O `dev:api` cria e atualiza sozinho um banco local em `apps/api/.wrangler`, sem conta na
+Cloudflare. Para começar do zero, apague essa pasta.
+
 Mudou algo em `apps/web`? Rode `npm run build` de novo. Mudança em `apps/api` recarrega
 sozinha.
 
@@ -39,15 +43,15 @@ Requisitos: Node 22.19 ou mais novo (repo usa npm workspaces).
 ## Publicando
 
 Um único Cloudflare Worker, `vaiterracha`, serve o site e a API
-([ADR-0008](docs/decisoes/ADR-0008-monolito-modular.md)). Todo push na `master` publica
-sozinho depois que o CI passa. Sem o segredo `CLOUDFLARE_API_TOKEN`, o job de deploy
+([ADR-0008](docs/decisoes/ADR-0008-monolito-modular.md)). Todo push na `master` atualiza o
+banco e publica sozinho depois que o CI passa. Sem o segredo `CLOUDFLARE_API_TOKEN`, o job de deploy
 termina com um aviso e não publica nada.
 
 Configuração no GitHub, em **Settings → Secrets and variables → Actions**:
 
 | Nome | Tipo | Para quê |
 |---|---|---|
-| `CLOUDFLARE_API_TOKEN` | segredo | Token com a permissão **Edit Cloudflare Workers**, restrito a esta conta |
+| `CLOUDFLARE_API_TOKEN` | segredo | Token criado do modelo **Edit Cloudflare Workers**, mais a permissão **Account → D1 → Edit** (o modelo não inclui), restrito a esta conta |
 | `CLOUDFLARE_ACCOUNT_ID` | segredo | ID da conta. Opcional se o token só enxerga uma |
 | `NEXT_PUBLIC_SITE_URL` | variável | Endereço público usado no link canônico e na prévia do WhatsApp. Sem ela, vale `https://vaiterracha.app` |
 
@@ -57,6 +61,25 @@ Para publicar da sua máquina:
 npm exec --workspace=@racha/api -- wrangler login   # só na primeira vez
 NEXT_PUBLIC_SITE_URL=https://endereco-publico npm run deploy
 ```
+
+### Banco de dados
+
+O banco é um Cloudflare D1 chamado `vaiterracha`. Ele precisa existir antes do primeiro
+deploy; até lá, o deploy para na etapa do banco e a versão atual continua no ar. Crie uma
+vez só:
+
+```bash
+npm exec --workspace=@racha/api -- wrangler d1 create vaiterracha --location enam --update-config=false
+```
+
+Copie o `database_id` que o comando mostrar para a linha comentada em `d1_databases`, no
+`apps/api/wrangler.jsonc`, e envie a mudança. O ID não é segredo. `enam` (leste dos EUA) é a região mais próxima: o D1 não roda na
+América do Sul.
+
+O deploy aplica as migrations **antes** de publicar o código. Por alguns instantes, e
+depois de um rollback, o código antigo roda com o banco novo. Por isso, migration só
+acrescenta: para remover ou renomear, primeiro publique o código que não usa mais a coluna,
+e só depois a migration.
 
 ## Voltando uma versão
 
@@ -75,11 +98,46 @@ Pelo painel da Cloudflare: **Workers & Pages → vaiterracha → Deployments →
 ## Estrutura
 
 ```
-packages/core   # domínio puro: parser da lista, sorteio equilibrado, formatação p/ WhatsApp
-apps/web        # Next.js 15 + Tailwind 4 — fluxo de 3 passos
-apps/api        # Cloudflare Worker (Hono): serve o site estático e a API
-docs/           # visão de produto, negócio, arquitetura, algoritmo, roadmap, ADRs e pesquisa
+packages/core       # domínio puro: sorteio, regras de horário e preço, Pix copia e cola
+packages/contracts  # schemas Zod e rotas: a única ponte entre a web e a API
+packages/db         # schema Drizzle e migrations do D1
+apps/web            # Next.js 15 + Tailwind 4 — fluxo de 3 passos
+apps/api            # Cloudflare Worker (Hono): serve o site estático e a API
+docs/               # visão de produto, negócio, arquitetura, algoritmo, roadmap, ADRs e pesquisa
 ```
+
+O `npm run boundaries`, que também roda no CI, falha se um módulo da API importar arquivo
+interno ou tabela de outro, se a web importar o banco ou a API, ou se um pacote importar um
+app.
+
+### Implementar uma rota da API
+
+Toda rota da [arquitetura](docs/03-arquitetura.md#contratos-da-api) já existe e responde
+`501`. Para dar código a ela, troque `notImplemented` no módulo dono:
+
+```ts
+// apps/api/src/modules/arenas/index.ts
+route(getPublicArena, async ({ params, db, now }) => {
+  const arena = await findPublished(db, params.slug, now);
+  if (!arena) throw new ApiError("not_found");
+  return arena;
+}),
+```
+
+O código recebe a entrada já validada, a conta e o dono já conferidos. A resposta passa pelo
+schema do contrato: campo a mais vira erro 500, em vez de vazar. O contrato de cada rota
+fica em `packages/contracts/src/<módulo>.ts`; rota nova começa ali, com `endpoint({ … })`, e
+depois entra na lista de rotas do módulo com `route(…)`.
+
+### Mudar o banco
+
+1. Altere `packages/db/src/schema/<módulo>.ts`.
+2. Rode `npm run db:generate -- --name o_que_mudou` e revise o SQL em `packages/db/migrations`.
+3. Envie o schema e os arquivos gerados juntos. Um teste falha se faltar a migration. Nunca
+   edite uma migration que já foi para a `master`.
+
+Para gravar uma lista, use `selectRows` do `@racha/db`: o D1 aceita só 100 parâmetros por
+consulta, e `values([...])` passa disso com cerca de 20 linhas.
 
 ## Documentação
 

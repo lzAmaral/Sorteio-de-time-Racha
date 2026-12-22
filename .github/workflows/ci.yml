@@ -83,7 +83,9 @@ jobs:
         if: steps.segredo.outputs.existe == 'true'
         run: npm ci
 
-      - name: Gera o site e publica o Worker
+      # `npm run deploy` aplica as migrations antes de trocar o código. Se uma falhar, a
+      # versão anterior continua no ar.
+      - name: Gera o site, migra o banco e publica o Worker
         if: steps.segredo.outputs.existe == 'true'
         run: npm run deploy
         env:

@@ -17,6 +17,7 @@
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "boundaries": "npm run boundaries --workspace=@racha/api",
+    "db:generate": "npm run generate --workspace=@racha/db --",
     "deploy": "npm run build && npm run deploy --workspace=@racha/api"
   }
 }
