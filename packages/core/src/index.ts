@@ -55,3 +55,5 @@ export type {
   WeeklyOccurrence,
   WeeklyRange,
 } from "./schedule";
+export { paidPeriod } from "./subscription";
+export type { PaidPeriodInput } from "./subscription";
