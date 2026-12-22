@@ -3,6 +3,9 @@
 > Base factual: [pesquisa de mercado](pesquisa/01-mercado.md). Preços citados foram
 > levantados em 18/11/2026.
 
+> **Vigente desde o [ADR-0007](decisoes/ADR-0007-monetizar-no-desafio.md):** só a quadra
+> paga, por mensalidade. Organizador Pro, comissão e piloto grátis abaixo são histórico.
+
 ## Tese
 
 O B2C de sorteio é comoditizado (dezenas de apps grátis; teto R$ 20–25/mês). O dinheiro
