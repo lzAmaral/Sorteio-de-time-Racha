@@ -11,7 +11,7 @@
 
 /**
  * Marca decidida em 20/11/2026 (ADR-0005): **VaiTerRacha**, domínio
- * vaiterracha.app (registro pendente — issue #1, deploy no Cloudflare Pages).
+ * vaiterracha.app (registro pendente — issue #1, publicado no Worker de `apps/api`).
  * `NEXT_PUBLIC_SITE_URL` sobrescreve o fallback sem novo build manual.
  */
 export const SITE_URL =
