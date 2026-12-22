@@ -1,8 +1,8 @@
 /**
  * Service worker do Sorteio do Racha — escrito à mão, de propósito.
  *
- * O app é uma única rota estática, 100% client-side e sem backend (ADR-0002),
- * então não precisa de nada do tamanho do `next-pwa`: bastam duas estratégias.
+ * O sorteio é uma rota estática, 100% client-side (ADR-0002), então não precisa
+ * de nada do tamanho do `next-pwa`: bastam duas estratégias.
  *
  *   - Navegações (o HTML): network-first com fallback para o cache. Online o
  *     usuário sempre recebe a versão nova; no avião, abre do cache.
@@ -10,13 +10,16 @@
  *     segundo plano (stale-while-revalidate). Resposta instantânea no 4G ruim
  *     da beira da quadra, e a próxima visita já pega a versão atualizada.
  *
+ * API, página da quadra, presença e reserva ficam fora (NEVER_INTERCEPT): horário
+ * livre velho engana quem vai reservar, e link com token não fica no aparelho.
+ *
  * Contra o clássico "o SW travou a versão velha pra sempre": o nome do cache é
  * versionado (CACHE_VERSION), o `activate` apaga todo cache de versão anterior
  * e usamos `skipWaiting` + `clients.claim`. Ao publicar uma mudança no próprio
  * SW, suba o CACHE_VERSION.
  */
 
-const CACHE_VERSION = "v1";
+const CACHE_VERSION = "v2";
 const SHELL_CACHE = `racha-shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `racha-assets-${CACHE_VERSION}`;
 const CURRENT_CACHES = [SHELL_CACHE, ASSET_CACHE];
@@ -30,6 +33,9 @@ const SHELL_URLS = [
 ];
 
 const OFFLINE_FALLBACK = "/";
+
+/** Rotas que vão sempre direto à rede: sem interceptar, sem guardar. */
+const NEVER_INTERCEPT = ["/api", "/q", "/r", "/reserva"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -59,6 +65,12 @@ self.addEventListener("activate", (event) => {
     })(),
   );
 });
+
+function isNetworkOnly(url) {
+  return NEVER_INTERCEPT.some(
+    (route) => url.pathname === route || url.pathname.startsWith(`${route}/`),
+  );
+}
 
 function isAsset(url) {
   return (
@@ -112,6 +124,7 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (isNetworkOnly(url)) return;
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirst(request));
