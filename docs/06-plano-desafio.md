@@ -156,6 +156,7 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 - [x] Link leva à página da quadra para a próxima reserva
 
 ### T13 — Venda (atualiza #20; dono, com apoio de IA)
+Roteiro da visita, respostas e mensagens prontas: [07-venda.md](07-venda.md).
 - [ ] Demonstração de 10 minutos: reservar um horário da quadra **do próprio dono** na frente dele
 - [ ] Cadastro feito junto com o cliente, na visita
 - [ ] Lista de quadras da região com contato, resposta, objeção e próximo passo

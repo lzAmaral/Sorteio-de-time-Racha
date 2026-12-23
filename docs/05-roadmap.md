@@ -40,7 +40,7 @@ Meta: organizadores reais usando toda semana. Métrica: sorteios/semana, % compa
 Meta: grupos ativos semanais. Gatilho: organizadores pedindo "salvar meu grupo".
 
 - [ ] Contas e grupos salvos (Workers + D1 + better-auth) — #9
-- [ ] Presença ("joga hoje") com link para o grupo confirmar
+- [x] Presença ("joga hoje") com link para o grupo confirmar — #10, PR #62
 - [ ] Histórico de partidas + registro de placar
 - [ ] Rating evolutivo por resultados (Elo simplificado)
 - [ ] Caixinha: quem pagou o racha do mês (controle manual primeiro, Pix depois)
@@ -50,7 +50,7 @@ Meta: grupos ativos semanais. Gatilho: organizadores pedindo "salvar meu grupo".
 
 Meta: 2–3 quadras piloto (60 dias grátis) → 10 quadras pagantes (R$ 97–197/mês).
 
-- [ ] App `apps/arena`: agenda de quadras em tela única
+- [x] Agenda de quadras em tela única, em `apps/web` (`/painel`) — #15, PR #57
 - [ ] Rachas da casa: a arena oferece racha gerenciado (lista + sorteio + cobrança)
 - [ ] Mensalistas com cobrança individual via Pix (PSP: avaliar Asaas/Mercado Pago)
 - [ ] Política de cancelamento + pré-pagamento de avulsos (anti no-show)

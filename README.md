@@ -225,6 +225,7 @@ consulta, e `values([...])` passa disso com cerca de 20 linhas.
 | [Roadmap](docs/05-roadmap.md) | Fases 0–4 com status |
 | [Pesquisa](docs/pesquisa/) | Mercado (Elenko, concorrentes, preços B2B) e projetos open-source |
 | [Decisões](docs/decisoes/) | ADRs |
+| [Venda](docs/07-venda.md) | Roteiro da visita, respostas e mensagens para donos de quadra |
 
 ## Por que existe
 
