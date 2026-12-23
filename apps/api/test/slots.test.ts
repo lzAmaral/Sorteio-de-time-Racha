@@ -8,11 +8,12 @@ import {
   busyIntervals,
   confirmBooking,
   MAX_PENDING,
+  MAX_PER_DAY,
   occupyRecurringSlots,
   occupySlots,
   releaseSlots,
 } from "../src/modules/bookings/slots";
-import type { NewBooking } from "../src/modules/bookings/slots";
+import type { NewBooking, ReachedLimit } from "../src/modules/bookings/slots";
 import { seedArena } from "./support/seed";
 import type { Seed } from "./support/seed";
 import { startWorker } from "./support/worker";
@@ -207,7 +208,7 @@ describe("limite de pedidos sem resposta", () => {
     }
     return made;
   };
-  const refused = (reached: "phone" | "arena") => ({ ok: false, code: "too_many_pending", reached });
+  const refused = (reached: ReachedLimit) => ({ ok: false, code: "too_many_pending", reached });
   const saved = async () => (await db.select().from(bookings)).length;
 
   it("o telefone para no limite da arena, sem gravar nada, e outro telefone segue", async () => {
@@ -292,6 +293,40 @@ describe("limite de pedidos sem resposta", () => {
     expect(await occupySlots(db, request(hour(10)), NOW)).toEqual(refused("phone"));
   });
 
+  it("pedir e cancelar sem parar esbarra no limite do dia, só nessa arena", async () => {
+    for (let i = 0; i < MAX_PER_DAY.phoneInArena; i++) {
+      const { id } = await occupy({}, NOW + i);
+      await releaseSlots(db, [id], "cancelada", NOW + i);
+    }
+    expect(await occupySlots(db, request(), NOW + 12)).toEqual(refused("phoneToday"));
+    expect(await saved()).toBe(MAX_PER_DAY.phoneInArena);
+    await occupy({ customerPhone: phoneOf(1) }, NOW + 12);
+    const { arenaId, courtId } = await seedArena(db);
+    await occupy({ arenaId, courtId }, NOW + 12);
+
+    // O primeiro sai da conta 24 horas depois, e abre uma vaga só.
+    const tomorrow = (i: number) => ({ ...hour(i), expiresAt: NOW + 30 * HOUR });
+    expect(await occupySlots(db, request(tomorrow(5)), NOW + 24 * HOUR - 1)).toEqual(
+      refused("phoneToday"),
+    );
+    await occupy(tomorrow(5), NOW + 24 * HOUR);
+    expect(await occupySlots(db, request(tomorrow(6)), NOW + 24 * HOUR)).toEqual(
+      refused("phoneToday"),
+    );
+  });
+
+  it("trocar de telefone para no limite do dia da arena, menos para o dono", async () => {
+    for (let i = 0; i < MAX_PER_DAY.arena; i++) {
+      const { id } = await occupy({ customerPhone: phoneOf(i) });
+      await releaseSlots(db, [id], "cancelada", NOW);
+    }
+    const next = { customerPhone: phoneOf(999) };
+    expect(await occupySlots(db, request(next), NOW)).toEqual(refused("arenaToday"));
+    await occupy({ ...next, status: "confirmada", origin: "manual", expiresAt: null });
+    const { arenaId, courtId } = await seedArena(db);
+    await occupy({ ...next, arenaId, courtId });
+  });
+
   it("não lê as reservas antigas, para um pedido não ficar mais caro com o tempo", async () => {
     const old = { status: "confirmada", origin: "manual", expiresAt: null } as const;
     const overdue = { expiresAt: NOW };
@@ -311,7 +346,8 @@ describe("limite de pedidos sem resposta", () => {
     };
     const before = await readBy(SEVEN_PM - 5 * HOUR);
     for (let i = 0; i < 30; i++) {
-      await occupy({ ...hour(i), ...(i % 2 ? old : overdue), customerPhone: phoneOf(i) });
+      const data = { ...hour(i), ...(i % 2 ? old : overdue), customerPhone: phoneOf(i) };
+      await occupy(data, NOW - 24 * HOUR);
     }
     expect(await readBy(SEVEN_PM - 7 * HOUR)).toBeLessThan(before + 10);
   });
@@ -442,6 +478,42 @@ describe("horário fixo", () => {
     });
     expect((await db.select().from(bookings)).map(({ id }) => id)).toEqual([taken.id]);
     expect(await db.select().from(recurringBookings)).toEqual([]);
+    await expectConsistent();
+  });
+
+  it("criar e excluir sem parar esbarra no limite do dia, só nessa arena", async () => {
+    const [first] = year;
+    const create = (data = recurring(), now = NOW) => occupyRecurringSlots(db, data, [first!], now);
+    const repeated = recurring();
+    for (let i = 0; i < MAX_PER_DAY.recurring; i++) {
+      expect(await create(i === 0 ? repeated : undefined)).toMatchObject({ ok: true });
+      const active = await db.select().from(bookings).where(eq(bookings.status, "confirmada"));
+      await releaseSlots(db, active.map(({ id }) => id), "cancelada", NOW);
+    }
+    const refused = { ok: false, code: "limit_reached" };
+    expect(await create()).toEqual(refused);
+    expect(await db.select().from(bookings)).toHaveLength(MAX_PER_DAY.recurring);
+    // Quem repete por causa da rede ainda recebe o que criou.
+    expect(await create(repeated)).toMatchObject({ ok: true, replayed: true });
+
+    const { arenaId, courtId } = await seedArena(db);
+    expect(await create({ ...recurring(), arenaId, courtId })).toMatchObject({ ok: true });
+    expect(await create(recurring(), NOW + 24 * HOUR - 1)).toEqual(refused);
+    expect(await create(recurring(), NOW + 24 * HOUR)).toMatchObject({ ok: true });
+  });
+
+  it("criações simultâneas não passam juntas pela última vaga do dia", async () => {
+    const results = await Promise.all(
+      Array.from({ length: MAX_PER_DAY.recurring + 5 }, (_, i) =>
+        occupyRecurringSlots(
+          db,
+          recurring(),
+          [{ startsAt: SEVEN_PM + i * WEEK, priceCents: 1 }],
+          NOW,
+        ),
+      ),
+    );
+    expect(results.filter(({ ok }) => ok)).toHaveLength(MAX_PER_DAY.recurring);
     await expectConsistent();
   });
 

@@ -13,7 +13,7 @@ import { route } from "../../../route";
 import { findPublishedArena } from "../../arenas";
 import { recordEvent } from "../../events";
 import { occupySlots, releaseSlots, statusAt } from "../slots";
-import type { Booking } from "../slots";
+import type { Booking, ReachedLimit } from "../slots";
 import { bookingByLink, findByToken } from "./link";
 import { findAvailability, priceRequest } from "./offer";
 
@@ -26,7 +26,11 @@ const PENDING_MESSAGES = {
     "Esse telefone já tem muitos pedidos esperando resposta. Aguarde a quadra responder, cancele um deles ou fale com ela pelo WhatsApp.",
   arena:
     "Essa quadra já tem muitos pedidos esperando resposta. Fale com ela pelo WhatsApp para combinar o horário.",
-};
+  phoneToday:
+    "Esse telefone já fez muitos pedidos nas últimas 24 horas. Fale com a quadra pelo WhatsApp para combinar o horário.",
+  arenaToday:
+    "Essa quadra já recebeu muitos pedidos nas últimas 24 horas. Fale com ela pelo WhatsApp para combinar o horário.",
+} satisfies Record<ReachedLimit, string>;
 
 /** Rotas de quem aluga, sem conta (T06). */
 export const publicRoutes = [

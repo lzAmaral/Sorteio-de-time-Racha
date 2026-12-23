@@ -25,7 +25,7 @@ export const ERROR_STATUS = {
   slug_taken: 409,
   /** A quadra tem reserva futura e não pode ser apagada. */
   court_in_use: 409,
-  /** Passou do máximo de quadras ou de nomes na lista. */
+  /** Passou do máximo de quadras, de nomes na lista ou de horários fixos criados no dia. */
   limit_reached: 409,
   /** A página existe, mas não está recebendo pedidos (mensalidade vencida). */
   bookings_paused: 409,
@@ -41,8 +41,8 @@ export const ERROR_STATUS = {
    */
   rate_limited: 429,
   /**
-   * Já há pedidos demais esperando resposta da quadra, do mesmo telefone ou na quadra toda,
-   * ou códigos Pix demais esperando pagamento. Repetir não resolve: em reserva, ofereça o
+   * Já há pedidos demais, esperando resposta ou feitos em 24 horas, do mesmo telefone ou na
+   * quadra toda, ou códigos Pix demais esperando pagamento. Repetir não resolve: em reserva, ofereça o
    * WhatsApp da quadra. `Retry-After` só vem na compra, em que o prazo é conhecido.
    */
   too_many_pending: 429,

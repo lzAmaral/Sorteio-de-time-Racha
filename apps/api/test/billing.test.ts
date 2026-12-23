@@ -947,6 +947,43 @@ describe("cron", () => {
     expect(await periods()).toHaveLength(3);
   });
 
+  it("percebe o reembolso cujo webhook não chegou, conferindo uma vez por dia", async () => {
+    const [refunded, kept] = [await buy({ plan: "trimestral" }), await buy()];
+    for (const { charge } of [refunded, kept]) {
+      charge.status = "PAID";
+      await notify(charge);
+    }
+    refunded.charge.status = "REFUNDED";
+    wait(DAY - 1);
+    await recoverPendingPayments(env);
+    expect(abacate.count("check")).toBe(0);
+
+    wait(1);
+    await recoverPendingPayments(env);
+    await recoverPendingPayments(env);
+    expect(abacate.count("check")).toBe(2);
+    expect((await stored(refunded.purchase.id)).status).toBe("reembolsada");
+    expect((await stored(kept.purchase.id)).status).toBe("paga");
+    expect(await periods()).toHaveLength(1);
+
+    // Depois de 30 dias, para de perguntar.
+    wait(30 * DAY);
+    await recoverPendingPayments(env);
+    expect(abacate.count("check")).toBe(2);
+  });
+
+  it("não tira o período se a AbacatePay não responder", async () => {
+    const { purchase, charge } = await buy();
+    await notify(charge);
+    abacate.interfere(() => {
+      throw new TypeError("Network connection lost.");
+    });
+    wait(DAY);
+    await recoverPendingPayments(env);
+    expect((await stored(purchase.id)).status).toBe("paga");
+    expect(await periods()).toHaveLength(1);
+  });
+
   it("sem as variáveis, não faz nada", async () => {
     await buy();
     wait(MINUTE);

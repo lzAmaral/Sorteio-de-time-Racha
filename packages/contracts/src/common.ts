@@ -14,11 +14,18 @@ import * as z from "zod";
  * - Objeto é estrito: campo desconhecido é erro, tanto na entrada quanto na saída.
  */
 
-/** Teto de 2100: pega quem manda segundos multiplicados errado ou número sem sentido. */
-export const instant = z.int().min(0).max(4_102_444_800_000);
+/** 2100: pega quem manda segundos multiplicados errado ou número sem sentido. */
+const LAST_INSTANT = 4_102_444_800_000;
+export const instant = z.int().min(0).max(LAST_INSTANT);
 
 /** Dia no calendário da quadra, "AAAA-MM-DD". */
 export const localDate = z.iso.date();
+
+/** Dia que o dono escolhe para gravar ou consultar. Fora deste século, passa de `instant`. */
+export const plannedDate = localDate.refine(
+  (date) => date >= "2000-01-01" && date <= "2099-12-31",
+  { error: "Confira o ano da data" },
+);
 
 /** Hora no relógio da quadra, "HH:MM". Só a forma; a grade de 30 minutos é do core. */
 export const localTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, {
@@ -41,14 +48,32 @@ export const token = id;
  */
 export const requestId = z.uuid();
 
-/** Texto de uma linha, sem espaço nas pontas nem caractere de controle. */
+/**
+ * Caracteres que não aparecem na tela: marca de direção, espaço de largura zero, preenchimento.
+ * Servem para esconder ou inverter um texto, mas também vêm junto de nome colado do WhatsApp:
+ * por isso saem em silêncio, em vez de virar erro. O U+200D fica quando junta emojis (👨‍👩‍👧).
+ */
+const INVISIBLE =
+  /(?!\u200D)\p{Cf}|\u200D(?!\p{Extended_Pictographic})|[\u115F\u1160\u2800\u3164\uFFA0]/gu;
+
+/** Texto de uma linha, sem espaço nas pontas, caractere invisível nem de controle. */
 export const text = (max: number) =>
   z
     .string()
+    .overwrite((value) => value.replace(INVISIBLE, ""))
     .trim()
     .min(1)
     .max(max)
-    .regex(/^\P{Cc}*$/u, { error: "Use texto simples, em uma linha" });
+    .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u, { error: "Use texto simples, em uma linha" });
+
+/**
+ * Nome escrito por quem não tem conta. Aparece para outras pessoas, na agenda, na lista e em
+ * mensagem de WhatsApp, então precisa ter letra e não pode ser um link.
+ */
+export const personName = (max: number) =>
+  text(max)
+    .regex(/\p{L}/u, { error: "Escreva o nome com letras" })
+    .refine((name) => !/:\/\/|www\./i.test(name), { error: "Escreva só o nome, sem link" });
 
 /** Texto que aceita quebra de linha. */
 export const multilineText = (max: number) => z.string().trim().min(1).max(max);
@@ -82,8 +107,8 @@ export const durationMinutes = z
     error: "A duração deve ser múltipla de 30 minutos, até 24 horas",
   });
 
-/** Início de reserva: instante em hora cheia ou meia hora. */
-export const blockStart = instant.refine((at) => fits(() => bookingBlocks(at, 30)), {
+/** Início de reserva: instante em hora cheia ou meia hora. O fim, até 24h depois, também cabe. */
+export const blockStart = instant.max(LAST_INSTANT - 24 * 60 * 60_000).refine((at) => fits(() => bookingBlocks(at, 30)), {
   error: "O horário deve ser em hora cheia ou meia hora",
 });
 

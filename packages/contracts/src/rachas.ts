@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { byToken, instant, slug, text, token } from "./common";
+import { byToken, instant, personName, slug, token } from "./common";
 import { endpoint } from "./endpoint";
 
 /** Máximo de respostas em uma lista, contando quem não vai. */
@@ -32,7 +32,7 @@ export const attendanceInput = z.strictObject({
    * trate como senha: nunca na URL nem em tela.
    */
   deviceId: z.uuid(),
-  name: text(40),
+  name: personName(40),
   goalkeeper: z.boolean().default(false),
   going: z.boolean(),
 });

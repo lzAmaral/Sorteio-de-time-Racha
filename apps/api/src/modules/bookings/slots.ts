@@ -39,6 +39,14 @@ export const statusAt = (booking: Booking, now: number): BookingStatus =>
  */
 export const MAX_PENDING = { phoneInArena: 4, phone: 6, arena: 40 } as const;
 
+/**
+ * Quantos se pode criar em 24 horas, valendo ou não. `MAX_PENDING` sozinho deixa pedir e
+ * cancelar sem parar, e criar e excluir horário fixo grava milhares de linhas por vez: cada
+ * volta fica para sempre na agenda e gasta a cota do banco, que é de todas as quadras.
+ */
+export const MAX_PER_DAY = { phoneInArena: 12, arena: 300, recurring: 60 } as const;
+const DAY_MS = 24 * 60 * 60_000;
+
 /** Dados de uma reserva nova. ID, token e txid são gerados aqui. */
 export interface NewBooking {
   arenaId: string;
@@ -59,19 +67,21 @@ export interface NewBooking {
   requestId: string;
 }
 
+/** Qual limite barrou o pedido: o telefone ou a arena, em espera ou nas últimas 24 horas. */
+export type ReachedLimit = "phone" | "arena" | "phoneToday" | "arenaToday";
+
 export type OccupyResult =
   /** `replayed`: a mesma `requestId` já tinha criado esta reserva; nada mudou agora. */
   | { ok: true; booking: Booking; replayed: boolean }
   | { ok: false; code: "slot_taken" | "request_id_reused" }
-  /** `MAX_PENDING`: quem chegou ao limite, o telefone ou a arena. */
-  | { ok: false; code: "too_many_pending"; reached: "phone" | "arena" };
+  | { ok: false; code: "too_many_pending"; reached: ReachedLimit };
 
 /**
  * Cria a reserva e ocupa os blocos dela, ou não faz nada. Pedido vencido que estava no
  * caminho vira `expirada` e solta todos os blocos na mesma transação.
  *
- * `solicitada` respeita `MAX_PENDING`, conferido na própria gravação: pedidos simultâneos
- * não passam juntos pela última vaga. Reserva do dono não tem limite.
+ * `solicitada` respeita `MAX_PENDING` e `MAX_PER_DAY`, conferidos na própria gravação: pedidos
+ * simultâneos não passam juntos pela última vaga. Reserva do dono não tem limite.
  *
  * Não confere funcionamento, antecedência nem preço: use `canBook` e `bookingPriceCents`
  * antes. Horário fora da grade lança `ScheduleError`.
@@ -110,7 +120,7 @@ export async function occupySlots(
   const [previous] = existing;
   if (!previous) {
     // Só para explicar a recusa, que já aconteceu.
-    const { reached } = await db.get<{ reached: "phone" | "arena" | null }>(
+    const { reached } = await db.get<{ reached: ReachedLimit | null }>(
       sql`select ${limit} as reached`,
     );
     return reached
@@ -134,7 +144,8 @@ export type NewRecurringBooking = Omit<
 
 export type OccupyRecurringResult =
   | { ok: true; recurring: RecurringBooking; replayed: boolean }
-  | { ok: false; code: "slot_taken" };
+  /** `limit_reached`: a arena já criou `MAX_PER_DAY.recurring`, contando os excluídos. */
+  | { ok: false; code: "slot_taken" | "limit_reached" };
 
 /**
  * Cria o horário fixo e uma reserva confirmada para cada data, tudo ou nada. Se alguma
@@ -182,6 +193,9 @@ export async function occupyRecurringSlots(
     eq(recurringBookings.arenaId, arenaId),
     eq(recurringBookings.requestId, data.requestId),
   );
+  const hasRoom = sql`(select count(*) from ${recurringBookings}
+    where ${recurringBookings.arenaId} = ${arenaId}
+      and ${recurringBookings.createdAt} > ${now - DAY_MS}) < ${MAX_PER_DAY.recurring}`;
   const [, , inserted, , , existing] = await db.batch([
     expireOverdue(db, slots, now),
     dropStaleSlots(db, slots),
@@ -191,7 +205,7 @@ export async function occupyRecurringSlots(
         selectRows(
           recurringBookings,
           [recurring],
-          sql`${isFree(slots)}
+          sql`${isFree(slots)} and ${hasRoom}
             and not exists (select 1 from ${recurringBookings} where ${sameRequest})`,
         ),
       )
@@ -210,9 +224,10 @@ export async function occupyRecurringSlots(
   ]);
   if (inserted.length > 0) return { ok: true, recurring, replayed: false };
   const [previous] = existing;
-  return previous
-    ? { ok: true, recurring: previous, replayed: true }
-    : { ok: false, code: "slot_taken" };
+  if (previous) return { ok: true, recurring: previous, replayed: true };
+  // Só para explicar a recusa, que já aconteceu.
+  const { room } = await db.get<{ room: number }>(sql`select ${hasRoom} as room`);
+  return { ok: false, code: room ? "slot_taken" : "limit_reached" };
 }
 
 /** O que pode mudar junto com o estado, na mesma gravação: ou muda tudo, ou nada. */
@@ -354,9 +369,9 @@ const isOverdue = (now: number) =>
     and ${bookings.expiresAt} <= ${now})`;
 
 /**
- * Qual limite de `MAX_PENDING` um pedido novo encontraria: `'phone'`, `'arena'` ou nulo. Lê só
- * os pedidos no prazo, pelo índice `bookings_pending_idx`: o estado vai escrito no SQL, igual
- * ao do índice, para o SQLite poder usá-lo.
+ * Qual limite um pedido novo encontraria, ou nulo. Lê só os pedidos no prazo e os das últimas
+ * 24 horas, por `bookings_pending_idx` e `bookings_online_idx`: o estado e a origem vão
+ * escritos no SQL, iguais aos dos índices, para o SQLite poder usá-los.
  */
 const limitReached = (
   { arenaId, customerPhone }: Pick<Booking, "arenaId" | "customerPhone">,
@@ -365,13 +380,21 @@ const limitReached = (
   const samePhone = sql`${bookings.customerPhone} = ${customerPhone}`;
   const sameArena = sql`${bookings.arenaId} = ${arenaId}`;
   const atLimit = (filter: SQL, max: number) => sql`count(*) filter (where ${filter}) >= ${max}`;
-  return sql`(select case
+  return sql`coalesce(
+    (select case
       when ${atLimit(sql`${samePhone} and ${sameArena}`, MAX_PENDING.phoneInArena)} then 'phone'
       when ${atLimit(samePhone, MAX_PENDING.phone)} then 'phone'
       when ${atLimit(sameArena, MAX_PENDING.arena)} then 'arena'
     end
     from ${bookings}
-    where ${bookings.status} = 'solicitada' and ${bookings.expiresAt} > ${now})`;
+    where ${bookings.status} = 'solicitada' and ${bookings.expiresAt} > ${now}),
+    (select case
+      when ${atLimit(samePhone, MAX_PER_DAY.phoneInArena)} then 'phoneToday'
+      when count(*) >= ${MAX_PER_DAY.arena} then 'arenaToday'
+    end
+    from ${bookings}
+    where ${bookings.origin} = 'online' and ${sameArena}
+      and ${bookings.createdAt} > ${now - DAY_MS}))`;
 };
 
 function buildBooking(

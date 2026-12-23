@@ -1,0 +1,1 @@
+CREATE INDEX `bookings_online_idx` ON `bookings` (`arena_id`,`created_at`,`customer_phone`) WHERE "bookings"."origin" = 'online';

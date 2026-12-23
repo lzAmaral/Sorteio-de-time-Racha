@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import * as contracts from "../src";
 import type { Endpoint } from "../src";
+import { personName, text } from "../src/common";
 
 const ID = "0123456789abcdefghijklmno";
 const requestId = "7f3c1f0e-2a4b-4c5d-8e6f-0123456789ab";
@@ -255,6 +256,37 @@ describe("reservas", () => {
     expect(recurring("2028-01-07")).toContain("366 dias");
   });
 
+  it("horário fixo vai até 4 horas, para um só não gastar a cota do banco", () => {
+    const recurring = (durationMinutes: number) =>
+      problem(contracts.recurringBookingInput, {
+        requestId,
+        courtId: ID,
+        customerName: "Escolinha",
+        weekday: 3,
+        time: "19:00",
+        from: "2027-01-06",
+        until: "2027-02-06",
+        durationMinutes,
+      });
+    expect(recurring(240)).toBe("ok");
+    expect(recurring(270)).toBe("durationMinutes: O horário fixo vai até 4 horas");
+    expect(recurring(45)).toContain("múltipla de 30");
+  });
+
+  it("data absurda é erro de quem mandou, e não falha do servidor", () => {
+    const manual = (startsAt: number) =>
+      problem(contracts.manualBookingInput, { ...request, startsAt, durationMinutes: 1440 });
+    const last = Date.UTC(2099, 11, 31);
+    expect(manual(last)).toBe("ok");
+    expect(manual(last + 30 * 60_000)).toContain("startsAt");
+    expect(problem(contracts.instant, last + 1440 * 60_000)).toBe("ok");
+    for (const date of ["9999-12-31", "2100-01-01", "1999-12-31", "0001-01-01"]) {
+      expect(problem(contracts.agendaQuery, { from: date, until: date }), date).toContain(
+        "Confira o ano",
+      );
+    }
+  });
+
   it("a duração vem da query como texto", () => {
     const query = { date: "2027-01-06", durationMinutes: "90" };
     expect(contracts.availabilityQuery.parse(query).durationMinutes).toBe(90);
@@ -266,6 +298,47 @@ describe("reservas", () => {
       (status) => problem(contracts.bookingPatch, { status }) === "ok",
     );
     expect(accepted).toEqual(["confirmada", "concluida", "recusada", "cancelada"]);
+  });
+});
+
+describe("texto", () => {
+  const name = personName(40);
+  const invisible = [0x200b, 0x200e, 0x202e, 0x2066, 0x2060, 0xfeff, 0xad, 0x3164, 0x2800, 0x200d];
+  const char = (code: number) => String.fromCodePoint(code);
+
+  it.each(invisible.map((code) => [code.toString(16), char(code)]))(
+    "tira o caractere invisível U+%s, e só ele não vale como texto",
+    (_code, hidden) => {
+      expect(name.parse(`${hidden}Zé${hidden} da Silva${hidden}`)).toBe("Zé da Silva");
+      expect(problem(text(40), hidden.repeat(3))).not.toBe("ok");
+    },
+  );
+
+  it("mantém acento, emoji composto e bandeira", () => {
+    for (const value of ["João D'Ávila-Pïnto", "Lê 👨‍👩‍👧", "Rê ❤️‍🔥 🤦🏽‍♀️ 🇧🇷", "محمد", "健"]) {
+      expect(name.parse(value)).toBe(value);
+    }
+  });
+
+  it("recusa quebra de linha de qualquer tipo", () => {
+    for (const code of [0x0a, 0x0d, 0x85, 0x2028, 0x2029]) {
+      expect(problem(name, `Zé${char(code)}Silva`), code.toString(16)).toContain("em uma linha");
+    }
+  });
+
+  it("nome de quem não tem conta precisa de letra e não pode ser link", () => {
+    expect(problem(name, "11 98765")).toContain("com letras");
+    expect(problem(name, "⚽⚽")).toContain("com letras");
+    for (const link of ["https://golpe.example/pix", "Zé HTTP://golpe", "WWW.golpe.example"]) {
+      expect(problem(name, link), link).toContain("sem link");
+    }
+    const attendance = { deviceId: requestId, going: true };
+    const request = { requestId, courtId: ID, startsAt: SEVEN_PM, durationMinutes: 60 };
+    expect(problem(contracts.attendanceInput, { ...attendance, name: "www.golpe" })).toContain("link");
+    const customer = { customerName: "www.golpe", customerPhone: "11987654321" };
+    expect(problem(contracts.publicBookingInput, { ...request, ...customer })).toContain("link");
+    // O dono escreve para si mesmo.
+    expect(problem(contracts.manualBookingInput, { ...request, customerName: "10" })).toBe("ok");
   });
 });
 

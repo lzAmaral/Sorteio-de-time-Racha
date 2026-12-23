@@ -93,6 +93,11 @@ export const bookings = sqliteTable(
     index("bookings_pending_idx")
       .on(table.expiresAt)
       .where(sql`${table.status} = 'solicitada'`),
+    // Os pedidos da página nas últimas 24 horas, para o limite por dia. O telefone vai junto
+    // para a contagem não precisar abrir cada reserva.
+    index("bookings_online_idx")
+      .on(table.arenaId, table.createdAt, table.customerPhone)
+      .where(sql`${table.origin} = 'online'`),
     foreignKey({
       columns: [table.arenaId, table.courtId],
       foreignColumns: [courts.arenaId, courts.id],

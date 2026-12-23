@@ -6,7 +6,7 @@ import { bookings, recurringBookings } from "@racha/db/bookings";
 import { and, eq, gt } from "drizzle-orm";
 import type * as z from "zod";
 import { ApiError } from "../../../errors";
-import { busyIntervals, occupyRecurringSlots, releaseSlots } from "../slots";
+import { busyIntervals, MAX_PER_DAY, occupyRecurringSlots, releaseSlots } from "../slots";
 import type { RecurringBooking } from "../slots";
 import { ownCourt, tablePrice } from "./court";
 
@@ -59,6 +59,12 @@ export async function createRecurringBooking(
       free.map(({ startsAt }) => ({ startsAt, priceCents: price })),
       now,
     );
+    if (!result.ok && result.code === "limit_reached") {
+      throw new ApiError(
+        "limit_reached",
+        `Você já criou ${MAX_PER_DAY.recurring} horários fixos nas últimas 24 horas. Continue amanhã.`,
+      );
+    }
     if (!result.ok) continue;
     if (result.replayed) return replay(db, result.recurring, data);
     return { created: true, id: result.recurring.id, occurrences: dates.map(situation) };

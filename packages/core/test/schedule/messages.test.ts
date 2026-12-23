@@ -85,4 +85,14 @@ describe("bookingMessage", () => {
 it("chama pelo primeiro nome", () => {
   expect(firstName("  Maria Fernanda de Albuquerque ")).toBe("Maria");
   expect(firstName("Zé")).toBe("Zé");
+  expect(firstName("⚽ João, do vôlei")).toBe("João");
+  expect(firstName("Ana-Clara D'Ávila")).toBe("Ana-Clara");
+  expect(firstName("D'Ávila")).toBe("D'Ávila");
+  expect(firstName("⚽")).toBe("⚽");
+});
+
+it("nome que é link não chega clicável à mensagem que a quadra manda", () => {
+  expect(firstName("golpe.example/pix")).toBe("golpe");
+  expect(firstName("https://golpe.example")).toBe("https");
+  expect(firstName("pix@golpe.example")).toBe("pix");
 });

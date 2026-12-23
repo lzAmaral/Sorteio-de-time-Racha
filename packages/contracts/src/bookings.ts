@@ -13,7 +13,9 @@ import {
   localDate,
   localTime,
   notEmpty,
+  personName,
   phone,
+  plannedDate,
   requestId,
   slug,
   storedPhone,
@@ -35,10 +37,16 @@ export const MAX_AGENDA_DAYS = 31;
 /** Maior período de um horário fixo: um ano, ou 53 datas. */
 export const MAX_RECURRING_DAYS = 366;
 
+/**
+ * Maior duração de um horário fixo. Cada meia hora ocupa uma linha por data no banco: um ano
+ * de 24 horas gravaria milhares de uma vez. Dia inteiro se lança como reserva manual.
+ */
+export const MAX_RECURRING_MINUTES = 4 * 60;
+
 export const bookingStatus = z.enum(BOOKING_STATUSES);
 
 const publicDuration = z.literal(PUBLIC_DURATIONS);
-const customer = { customerName: text(60), customerPhone: phone };
+const customer = { customerName: personName(60), customerPhone: phone };
 
 // --- Público ---
 
@@ -170,7 +178,7 @@ export const booking = z.strictObject({
 });
 
 export const agendaQuery = z
-  .strictObject({ from: localDate, until: localDate })
+  .strictObject({ from: plannedDate, until: plannedDate })
   .refine(({ from, until }) => fitsPeriod(from, until, MAX_AGENDA_DAYS), {
     error: `Escolha um período de até ${MAX_AGENDA_DAYS} dias`,
     path: ["until"],
@@ -184,8 +192,9 @@ export const agenda = z.strictObject({
 });
 
 const manualDetails = {
-  customerName: customer.customerName,
-  customerPhone: customer.customerPhone.nullable().default(null),
+  /** O dono escreve para si mesmo: "Escolinha", "Manutenção". */
+  customerName: text(60),
+  customerPhone: phone.nullable().default(null),
   note: text(200).nullable().default(null),
   /** Sem valor, o servidor calcula pela tabela de preços. */
   priceCents: cents.optional(),
@@ -219,9 +228,11 @@ export const recurringBookingInput = z
     courtId: id,
     weekday,
     time: localTime,
-    durationMinutes,
-    from: localDate,
-    until: localDate,
+    durationMinutes: durationMinutes.max(MAX_RECURRING_MINUTES, {
+      error: `O horário fixo vai até ${MAX_RECURRING_MINUTES / 60} horas`,
+    }),
+    from: plannedDate,
+    until: plannedDate,
     ...manualDetails,
     /**
      * Falso: se alguma data não estiver livre, nada é criado e a resposta mostra quais.
@@ -277,7 +288,10 @@ export const updateBooking = endpoint({
   response: booking,
 });
 
-/** `courtId` precisa ser desta arena. Conflito não é erro: volta em `occurrences`. */
+/**
+ * `courtId` precisa ser desta arena. Conflito não é erro: volta em `occurrences`. Erros
+ * próprios: `limit_reached`, se a arena criou horários fixos demais em 24 horas.
+ */
 export const createRecurringBooking = endpoint({
   method: "POST",
   path: "/api/arenas/:id/recurring-bookings",

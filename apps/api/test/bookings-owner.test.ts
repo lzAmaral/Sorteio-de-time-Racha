@@ -1,4 +1,4 @@
-import { ERROR_STATUS } from "@racha/contracts";
+import { ERROR_STATUS, MAX_RECURRING_MINUTES } from "@racha/contracts";
 import type {
   Agenda,
   Booking,
@@ -17,7 +17,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import type { Bindings } from "../src/env";
-import { occupySlots, releaseSlots } from "../src/modules/bookings/slots";
+import { MAX_PER_DAY, occupySlots, releaseSlots } from "../src/modules/bookings/slots";
 import type { NewBooking } from "../src/modules/bookings/slots";
 import { seedArena } from "./support/seed";
 import type { Seed } from "./support/seed";
@@ -602,6 +602,37 @@ describe("horário fixo", () => {
     await create({ ...early, priceCents: 7_000 });
     const rows = await db.select().from(bookings);
     expect(rows.map(({ priceCents }) => priceCents)).toEqual([7_000, 7_000]);
+  });
+
+  it("passando do limite do dia, diz quando dá para continuar", async () => {
+    for (let i = 0; i < MAX_PER_DAY.recurring; i++) {
+      const { id } = await create({ until: week(1) });
+      await remove(id);
+    }
+    expect(await post(input())).toEqual(
+      errorOf("limit_reached", expect.stringMatching(/60 horários fixos.*Continue amanhã/)),
+    );
+  });
+
+  it("o maior que dá para criar e excluir gasta pouco da cota de gravação do banco", async () => {
+    let written = 0;
+    const counting = {
+      prepare: (query: string) => server.env.DB.prepare(query),
+      async batch(statements: D1PreparedStatement[]) {
+        const results = await server.env.DB.batch(statements);
+        for (const { meta } of results) written += meta.rows_written;
+        return results;
+      },
+    } as unknown as D1Database;
+    const env = { ...server.env, DB: counting };
+    const largest = input({ durationMinutes: MAX_RECURRING_MINUTES, priceCents: 1 });
+    const { body } = await post(largest, env);
+    if (!body.created) throw new Error("O horário fixo não foi criado");
+    expect(body.occurrences).toHaveLength(53);
+    await call("DELETE", `/api/recurring-bookings/${body.id}`, undefined, { env });
+    // Dava 10,5 mil com 24 horas de duração, e a cota grátis do dia é de 100 mil.
+    expect(written).toBeGreaterThan(1_000);
+    expect(written).toBeLessThan(2_500);
   });
 
   it("recusa hora fora da grade e período sem data futura", async () => {

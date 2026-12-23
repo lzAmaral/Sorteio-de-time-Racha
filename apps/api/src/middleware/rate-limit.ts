@@ -1,4 +1,13 @@
-import { createPurchase, requestBooking, sendEvent } from "@racha/contracts";
+import {
+  createCourt,
+  createManualBooking,
+  createPurchase,
+  createRecurringBooking,
+  deleteRecurringBooking,
+  requestBooking,
+  sendEvent,
+  updateCourt,
+} from "@racha/contracts";
 import type { Endpoint } from "@racha/contracts";
 import type { Context, MiddlewareHandler } from "hono";
 import type { AppEnv, RateLimitName } from "../env";
@@ -8,7 +17,7 @@ import { ApiError } from "../errors";
  * Limite por aparelho, com o Rate Limiting da Cloudflare. Os números ficam no wrangler.jsonc
  * e o motivo de cada um em docs/operacao.md. A contagem é aproximada e separada por data
  * center: segura quem dispara em série, não quem usa muitas redes. Contra encher a agenda,
- * quem garante são os limites gravados no banco (`MAX_PENDING`).
+ * quem garante são os limites gravados no banco (`MAX_PENDING` e `MAX_PER_DAY`).
  */
 
 /** Janela de todos os limites no wrangler.jsonc: em até um minuto, a contagem recomeça. */
@@ -16,6 +25,12 @@ const PERIOD_SECONDS = 60;
 
 /** Rotas com limite próprio. As outras usam o de leitura ou o de escrita, pelo método. */
 const OWN_LIMIT = new Map<Endpoint, RateLimitName>([
+  // Gravam de dezenas a milhares de linhas de uma vez, e a cota do banco é de todas as quadras.
+  [createCourt, "RATE_LIMIT_BULK"],
+  [updateCourt, "RATE_LIMIT_BULK"],
+  [createManualBooking, "RATE_LIMIT_BULK"],
+  [createRecurringBooking, "RATE_LIMIT_BULK"],
+  [deleteRecurringBooking, "RATE_LIMIT_BULK"],
   [requestBooking, "RATE_LIMIT_BOOKING"],
   [createPurchase, "RATE_LIMIT_PURCHASE"],
   [sendEvent, "RATE_LIMIT_EVENT"],

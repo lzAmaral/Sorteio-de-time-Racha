@@ -79,5 +79,9 @@ export function bookingMessage({
   }
 }
 
-/** "Maria Fernanda de Albuquerque" → "Maria". */
-export const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? "";
+/**
+ * "Maria Fernanda de Albuquerque" → "Maria". Para no primeiro sinal, porque quem escreveu o nome
+ * pode não ser quem recebe a mensagem: "golpe.com" vira "golpe", que o WhatsApp não abre.
+ */
+export const firstName = (name: string): string =>
+  /[\p{L}\p{M}\p{N}'’-]+/u.exec(name)?.[0] ?? name.trim();
