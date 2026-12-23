@@ -1,6 +1,7 @@
 import type { Player } from "./types";
 
-const DEFAULT_SKILL = 3;
+/** Nota de quem ainda não tem nota. */
+export const DEFAULT_SKILL = 3;
 
 // Goleiro: "(g)", "(gk)", "(gol)", "(goleiro)", palavra solta "gk"/"goleiro", ou 🧤.
 const GK_PAREN = /[([{]\s*(?:g|gk|gol|goleiro)\s*[)\]}]/iu;

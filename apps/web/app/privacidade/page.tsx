@@ -41,7 +41,7 @@ export default function PrivacidadePage() {
           <Item>No site, só a quadra vê seu nome e seu celular, na agenda dela.</Item>
           <Item>
             Quem abre o link da reserva vê a quadra, o horário e o valor. Não vê seu nome nem seu
-            celular, mas consegue cancelar.
+            celular, mas consegue cancelar e editar a lista de presença.
           </Item>
           <Item>
             A mensagem pronta para o WhatsApp da quadra leva só a quadra, o horário e o valor. O
@@ -64,6 +64,10 @@ export default function PrivacidadePage() {
           Guardamos o nome que você escrever, se vai ou não, se é goleiro e um código criado no seu
           aparelho, que serve para você mudar a própria resposta. Quem tem o link do grupo vê o nome de
           quem confirmou.
+        </p>
+        <p>
+          Quem reservou a quadra pode tirar nomes da lista. A resposta de quem sai é apagada, e a pessoa
+          pode confirmar de novo.
         </p>
       </Section>
 
