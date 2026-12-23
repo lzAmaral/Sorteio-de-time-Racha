@@ -199,7 +199,10 @@ function CourtColumn({
             data-free={slot.startsAt}
             aria-label={`Reservar ${court.name}, ${formatTimeRange(slot)}`}
             onClick={() => onPick({ ...slot, courtId: court.id })}
-            className="absolute inset-x-0 flex scroll-mt-14 items-center justify-center rounded-md bg-background text-placeholder transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-border"
+            className={cn(
+              "absolute inset-x-0 flex scroll-mt-14 items-center justify-center rounded-md bg-background text-placeholder transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-border",
+              isShort(place(slot).height) && SHORT_TARGET,
+            )}
             style={below(place(slot))}
           >
             <span
@@ -220,7 +223,7 @@ function CourtColumn({
             booking={booking}
             density={density}
             style={{ top: top + 1, height: height - 2 }}
-            isShort={height < HOUR_PX * 0.75}
+            isShort={isShort(height)}
             isNew={booking.id === highlightId}
             onOpen={() => onOpen(booking)}
           />
@@ -235,6 +238,12 @@ const BLOCK_COLOR: Partial<Record<Booking["status"], string>> = {
   confirmada: "bg-success-bg text-success hover:brightness-95",
   concluida: "bg-border text-foreground hover:brightness-95",
 };
+
+/** Meia hora tem 26 px. */
+const isShort = (height: number) => height < HOUR_PX * 0.75;
+
+/** Estende o toque da meia hora para 44 px, por cima da beirada dos vizinhos. */
+const SHORT_TARGET = "z-1 after:absolute after:inset-x-0 after:-inset-y-2.5";
 
 /** A linha de agora passa por trás do que está escrito, e não por cima. */
 const ABOVE_NOW = "relative z-6 bg-inherit";
@@ -271,9 +280,9 @@ function Block({
       onClick={onOpen}
       style={style}
       className={cn(
-        "absolute inset-x-0 flex overflow-hidden rounded-md text-left transition outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "absolute inset-x-0 flex rounded-md text-left transition outline-none focus-visible:ring-2 focus-visible:ring-ring",
         density === "narrow" ? "px-1 text-[13px] leading-4" : "px-2 leading-5",
-        isShort ? "items-center gap-2" : "flex-col items-start py-1.5",
+        isShort ? cn("items-center gap-2", SHORT_TARGET) : "flex-col items-start overflow-hidden py-1.5",
         isNew && "ring-2 ring-selected",
         BLOCK_COLOR[status],
       )}
