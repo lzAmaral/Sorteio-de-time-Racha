@@ -17,11 +17,14 @@ export const ALL_DAYS = DAYS.map(({ value }) => value);
 /** Os sete dias em uma linha, que cabe em 360 px com 44 px por dia. */
 export function WeekdayPicker({
   legend = "Dias",
+  single = false,
   value,
   onToggle,
   error,
 }: {
   legend?: string;
+  /** Um dia só, como o do horário fixo. */
+  single?: boolean;
   value: readonly Weekday[];
   onToggle: (weekday: Weekday) => void;
   error?: string;
@@ -32,7 +35,8 @@ export function WeekdayPicker({
         {DAYS.map((day) => (
           <Option
             key={day.value}
-            multiple
+            multiple={!single}
+            {...(single && { name: legend })}
             aria-label={day.name}
             aria-invalid={!!error}
             checked={value.includes(day.value)}

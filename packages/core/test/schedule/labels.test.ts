@@ -1,6 +1,14 @@
 import { expect, it } from "vitest";
-import { formatDate, formatTime, formatWeekdays } from "../../src/schedule";
+import {
+  formatDate,
+  formatDay,
+  formatTime,
+  formatTimeRange,
+  formatWeekdays,
+  formatWeekly,
+} from "../../src/schedule";
 import type { Weekday } from "../../src/schedule";
+import { between } from "./helpers";
 
 it("escreve a hora como se fala", () => {
   expect(["18:00", "19:30", "00:00", "01:00", "00:30"].map(formatTime)).toEqual([
@@ -30,4 +38,22 @@ it.each<[Weekday[], string]>([
   [[], ""],
 ])("escreve os dias %j", (weekdays, label) => {
   expect(formatWeekdays(weekdays)).toBe(label);
+});
+
+it("chama hoje e amanhã pelo nome", () => {
+  const today = "2026-12-31";
+  expect(["2026-12-30", today, "2027-01-01", "2027-01-02"].map((date) => formatDay(date, today))).toEqual([
+    "qua., 30/12",
+    "hoje",
+    "amanhã",
+    "sáb., 02/01",
+  ]);
+});
+
+it("escreve do início ao fim, passando da meia-noite", () => {
+  expect(formatTimeRange(between("2026-12-25 23:30", "2026-12-26 01:00"))).toBe("23h30 às 1h");
+});
+
+it("fala do horário fixo com o gênero certo", () => {
+  expect(([3, 6, 0] as const).map(formatWeekly)).toEqual(["toda quarta", "todo sábado", "todo domingo"]);
 });

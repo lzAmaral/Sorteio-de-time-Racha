@@ -95,6 +95,8 @@ function summaryOf(step: StepId, arena: Arena): string[] {
       if (!prices) return ["Preço diferente em cada quadra"];
       return prices.length > 0 ? [`${[...new Set(prices)].join(", ")} por hora`] : [];
     }
+    case "mensalistas":
+      return ["Quem joga toda semana no mesmo horário"];
     case "pix":
       return pix
         ? [

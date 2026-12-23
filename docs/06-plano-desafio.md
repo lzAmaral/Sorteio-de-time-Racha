@@ -88,7 +88,7 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 - [ ] Login com Google via better-auth; link por e-mail só depois do domínio próprio
 - [x] Dono cadastra de 1 a 5 quadras, funcionamento, preços e chave Pix em até 5 minutos
 - [x] Prévia da página antes de pagar
-- [ ] Mensalistas que já existem entram no cadastro, para a página não mostrar horário ocupado como livre
+- [x] Mensalistas que já existem entram no cadastro, para a página não mostrar horário ocupado como livre
 - [x] Teste: dono A recebe 404 ao ler ou alterar dados do dono B
 
 ### T06 — Reserva pelo celular, sem conta (versão mínima da #21)
@@ -104,14 +104,14 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 
 ### T07 — Agenda do dono (versão mínima da #15)
 **Pastas:** `apps/api/src/modules/bookings/owner/`, `apps/web/features/agenda/`
-- [ ] Dia e semana legíveis no celular; pedidos pendentes em destaque
-- [ ] Confirmar, recusar, cancelar e marcar como pago com um toque; recusar e cancelar têm desfazer
+- [x] Dia e semana legíveis no celular; pedidos pendentes em destaque
+- [x] Confirmar, recusar, cancelar e marcar como pago com um toque; recusar e cancelar têm desfazer
 - [ ] Pedido chega ao dono pelo WhatsApp, com mensagem pronta enviada pelo cliente; notificação do navegador é extra
-- [ ] Aviso para conferir o Pix no extrato, não no comprovante
-- [ ] Botão "copiar horários livres de hoje" para mandar no WhatsApp
-- [ ] Reserva feita por telefone entra à mão e bloqueia o horário
-- [ ] Horário fixo ("toda quarta, 19h") criado uma vez, com aviso de conflito
-- [ ] Sem estoque, cantina ou relatório
+- [x] Aviso para conferir o Pix no extrato, não no comprovante
+- [x] Botão "copiar horários livres de hoje" para mandar no WhatsApp
+- [x] Reserva feita por telefone entra à mão e bloqueia o horário
+- [x] Horário fixo ("toda quarta, 19h") criado uma vez, com aviso de conflito
+- [x] Sem estoque, cantina ou relatório
 - **Coordenação:** T06 e T07 usam as funções de `booking_slots` entregues pela T02.
 
 ### T08 — Mensalidade da quadra via AbacatePay (nova)
@@ -120,8 +120,8 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 - [x] Webhook valida `X-Webhook-Secret` em tempo constante e o HMAC sobre o corpo bruto
 - [x] Evento repetido ou fora de ordem libera **um** período por compra
 - [x] Pagamento sem webhook é recuperado por consulta à AbacatePay
-- [ ] Renovar antes do fim soma ao prazo; aviso no painel antes de vencer
-- [ ] Vencida, a página para de aceitar pedidos, mas agenda e reservas continuam acessíveis
+- [x] Renovar antes do fim soma ao prazo; aviso no painel antes de vencer
+- [x] Vencida, a página para de aceitar pedidos, mas agenda e reservas continuam acessíveis
 - [x] Segredos e query string do webhook não aparecem em log
 - [ ] Compra completa no modo teste, depois um Pix real pelo celular
 

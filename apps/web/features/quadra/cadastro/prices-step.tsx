@@ -15,7 +15,7 @@ import { useWatch } from "react-hook-form";
 import type { FieldErrors } from "react-hook-form";
 import * as z from "zod";
 import { savePrices } from "../save";
-import { PriceEditor } from "./price-editor";
+import { centsText, PriceEditor } from "./price-editor";
 import type { PriceErrors, PriceValues } from "./price-editor";
 import { SameForAll } from "./same-for-all";
 import { StepForm } from "./step-form";
@@ -193,12 +193,12 @@ function savedValues(courts: readonly Court[]): Values {
     const { centsPerHour, exceptions } = pricePlanFromRules(openingHours, priceRules);
     return {
       id,
-      price: toText(centsPerHour),
+      price: centsText(centsPerHour),
       exceptions: exceptions.map(({ weekdays, start, end, centsPerHour }) => ({
         weekdays,
         start: start ?? "",
         end: end ?? "",
-        price: toText(centsPerHour),
+        price: centsText(centsPerHour),
       })),
     };
   });
@@ -208,10 +208,6 @@ function savedValues(courts: readonly Court[]): Values {
     courts: values,
   };
 }
-
-/** 12050 → "120,50"; 12000 → "120". */
-const toText = (value: number | null) =>
-  value === null ? "" : `${Math.floor(value / 100)}${value % 100 ? `,${String(value % 100).padStart(2, "0")}` : ""}`;
 
 const isOpenDuring = (
   openingHours: readonly OpeningHours[],

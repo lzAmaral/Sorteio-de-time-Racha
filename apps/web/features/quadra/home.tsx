@@ -1,28 +1,29 @@
 "use client";
 
 import type { Arena } from "@racha/contracts";
-import { formatDate, utcToLocal } from "@racha/core";
-import { Check, ChevronRight, Pencil, TriangleAlert } from "lucide-react";
+import { ChevronRight, Pencil } from "lucide-react";
 import { cn } from "cn";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { AgendaScreen } from "@/features/agenda/agenda";
 import { BrandHeader } from "./brand-header";
 import { PanelGate, PanelSkeleton } from "./panel";
 import type { Panel } from "./panel";
-import { ShareLink } from "./share-link";
 import { SignOutButton } from "./sign-out";
+import { Situation } from "./situation";
 import { pendingSteps } from "./steps";
 
-/** Início do painel. A agenda (T07) entra aqui, e esta tela vira o resumo dela. */
+/** Início do painel: com a página publicada, é a agenda; antes, o que falta para publicar. */
 export function PanelHome() {
   return (
     <PanelGate>
-      {({ account, arena }) =>
-        arena ? <Home account={account} arena={arena} /> : <StartSetup />
-      }
+      {({ account, arena }) => {
+        if (!arena) return <StartSetup />;
+        if (arena.publishedAt === null) return <DraftHome account={account} arena={arena} />;
+        return <AgendaScreen account={account} arena={arena} />;
+      }}
     </PanelGate>
   );
 }
@@ -36,7 +37,7 @@ function StartSetup() {
   return <PanelSkeleton />;
 }
 
-function Home({ account, arena }: Panel & { arena: Arena }) {
+function DraftHome({ account, arena }: Panel & { arena: Arena }) {
   return (
     <>
       <BrandHeader>
@@ -47,7 +48,9 @@ function Home({ account, arena }: Panel & { arena: Arena }) {
           <h1 className="text-2xl leading-tight font-semibold tracking-tight break-words">
             {arena.name}
           </h1>
-          <Situation arena={arena} />
+          <div className="mt-2">
+            <Situation arena={arena} />
+          </div>
         </div>
         <NextAction arena={arena} />
         <nav className="-mx-4 border-y">
@@ -68,36 +71,7 @@ function Home({ account, arena }: Panel & { arena: Arena }) {
   );
 }
 
-type Status = "draft" | "live" | "expired";
-
-function statusOf({ publishedAt, paidUntil }: Arena): Status {
-  if (publishedAt === null) return "draft";
-  return paidUntil !== null && paidUntil > Date.now() ? "live" : "expired";
-}
-
-function Situation({ arena }: { arena: Arena }) {
-  const status = statusOf(arena);
-  return (
-    <p className="mt-2 flex flex-wrap items-center gap-2 text-muted-foreground">
-      {status === "draft" && <Badge variant="secondary">Rascunho</Badge>}
-      {status === "live" && (
-        <Badge variant="success">
-          <Check /> No ar
-        </Badge>
-      )}
-      {status === "expired" && (
-        <Badge variant="destructive">
-          <TriangleAlert /> Mensalidade vencida
-        </Badge>
-      )}
-      {status === "live" && (
-        <span className="text-sm">Pago até {formatDate(utcToLocal(arena.paidUntil!).date)}</span>
-      )}
-    </p>
-  );
-}
-
-/** Uma coisa a fazer em cada situação. */
+/** O que falta: terminar de preencher ou publicar. */
 function NextAction({ arena }: { arena: Arena }) {
   const [pending] = pendingSteps(arena);
   if (pending) {
@@ -114,28 +88,14 @@ function NextAction({ arena }: { arena: Arena }) {
       </div>
     );
   }
-  switch (statusOf(arena)) {
-    case "draft":
-      return (
-        <div className="grid gap-3">
-          <p>Cadastro pronto. Seus clientes só veem a página depois que você publicar.</p>
-          <Link href="/painel/previa" className={buttonVariants({ size: "lg" })}>
-            Ver e publicar
-          </Link>
-        </div>
-      );
-    case "expired":
-      return (
-        <div className="grid gap-3">
-          <p>Sua página abre, mas não aceita pedidos novos. Renove para voltar a receber.</p>
-          <Link href="/painel/assinatura" className={buttonVariants({ size: "lg" })}>
-            Renovar mensalidade
-          </Link>
-        </div>
-      );
-    case "live":
-      return <ShareLink arena={arena} />;
-  }
+  return (
+    <div className="grid gap-3">
+      <p>Cadastro pronto. Seus clientes só veem a página depois que você publicar.</p>
+      <Link href="/painel/previa" className={buttonVariants({ size: "lg" })}>
+        Ver e publicar
+      </Link>
+    </div>
+  );
 }
 
 const PreviewLink = () => (

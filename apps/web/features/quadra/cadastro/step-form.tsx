@@ -19,6 +19,7 @@ export function StepForm<Values extends FieldValues, Output>({
   isEditing,
   unsaved,
   submitLabel = "Continuar",
+  editLabel = "Salvar",
   onSave,
   onBack,
   children,
@@ -31,6 +32,8 @@ export function StepForm<Values extends FieldValues, Output>({
   /** Presente quando a tela mostra mudanças que ainda não foram salvas. */
   unsaved?: { onDiscard: () => void } | false;
   submitLabel?: string;
+  /** Rótulo ao mudar só este item do cadastro. */
+  editLabel?: string;
   onSave: (values: Output) => Promise<void>;
   onBack?: () => void;
   children: React.ReactNode;
@@ -105,7 +108,7 @@ export function StepForm<Values extends FieldValues, Output>({
             <GoogleButton onError={setSignInProblem} />
           ) : (
             <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
-              {isSubmitting ? "Salvando…" : isEditing ? "Salvar" : submitLabel}
+              {isSubmitting ? "Salvando…" : isEditing ? editLabel : submitLabel}
             </Button>
           )}
         </div>

@@ -64,11 +64,16 @@ export function arenaRequestId(accountId: string): string {
   return requestId;
 }
 
+/** O que a agenda guarda neste aparelho: recusa por enviar e reserva por terminar. */
+const AGENDA_PREFIX = "racha:agenda:";
+
 export function clearDrafts(): void {
   memory.clear();
   try {
-    for (const key of Object.keys(window.localStorage)) {
-      if (key.startsWith(PREFIX)) window.localStorage.removeItem(key);
+    for (const storage of [window.localStorage, window.sessionStorage]) {
+      for (const key of Object.keys(storage)) {
+        if (key.startsWith(PREFIX) || key.startsWith(AGENDA_PREFIX)) storage.removeItem(key);
+      }
     }
   } catch {
     // Sem acesso, não há o que apagar.

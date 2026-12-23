@@ -14,6 +14,7 @@ import {
   DrawerDescription,
   DrawerFooter,
   DrawerHeader,
+  DrawerKeyboardProvider,
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
@@ -207,6 +208,23 @@ export function GuideDemos() {
                 <DrawerClose render={<Button variant="ghost" size="lg" />}>Voltar</DrawerClose>
               </DrawerFooter>
             </DrawerContent>
+          </Drawer>
+          <Drawer disablePointerDismissal>
+            <DrawerTrigger render={<Button variant="outline" />}>Folha com campo</DrawerTrigger>
+            <DrawerKeyboardProvider>
+              <DrawerContent>
+                <DrawerHeader>
+                  <DrawerTitle>Nova reserva</DrawerTitle>
+                </DrawerHeader>
+                <Field className="p-4">
+                  <FieldLabel htmlFor="nome-na-folha">Nome</FieldLabel>
+                  <Input id="nome-na-folha" placeholder="Quem está reservando" />
+                </Field>
+                <DrawerFooter className="pb-[calc(1rem+var(--drawer-keyboard-inset,0px))]">
+                  <DrawerClose render={<Button size="lg" />}>Reservar</DrawerClose>
+                </DrawerFooter>
+              </DrawerContent>
+            </DrawerKeyboardProvider>
           </Drawer>
           <Button
             variant="outline"

@@ -50,7 +50,7 @@ Os papéis estão em `apps/web/app/globals.css`; as peças, em `apps/web/compone
 | `native-select` | Lista longa, como a hora de abrir: usa a roda do próprio celular |
 | `alert` | Aviso que fica na tela. `destructive` diz o que falhou e como resolver, perto do botão |
 | `copy-button` | Copiar link ou código, com a confirmação no próprio botão |
-| `drawer` | Decisão rápida sem sair da tela. Carregar sob demanda na página pública |
+| `drawer` | Decisão rápida sem sair da tela. Carregar sob demanda na página pública e na agenda. Com campo de texto, `DrawerKeyboardProvider` em volta do conteúdo, e título e botão fora da parte que rola |
 | `toast` | Só no painel, para o que dá para desfazer |
 | `card` | Agrupar no painel e no sorteio. Não pôr um dentro do outro |
 
@@ -86,6 +86,17 @@ Os papéis estão em `apps/web/app/globals.css`; as peças, em `apps/web/compone
 - 2026-12-22 — Texto preto no laranja — branco não se lê no sol.
 - 2026-12-22 — O sorteio também ganha o laranja, sem mudar o funcionamento — um produto só.
 - 2026-12-22 — Só tema claro no desafio — uso de dia e metade dos estados para desenhar.
+- 2026-12-22 — Agenda: pedidos primeiro, dia em blocos embaixo — a tela responde "o que falta?" e
+  "tem horário à noite?" sem nenhum toque.
+- 2026-12-22 — Agenda: até 5 quadras lado a lado em 360 px, com a hora só no eixo e o primeiro nome
+  em 13 px — comparar as quadras vale mais que ler tudo; tocar no nome da quadra abre ela sozinha.
+- 2026-12-22 — Agenda: a semana é um resumo por dia, com os livres por período — sete colunas não
+  dão para ler no celular.
+- 2026-12-22 — Agenda: o que já passou hoje fica recolhido — a tela começa em agora.
+- 2026-12-22 — Recusar e cancelar esperam 6 segundos com "Desfazer"; sair da tela envia na hora —
+  não há volta no servidor, e quem recusou e foi embora espera que esteja recusado.
+- 2026-12-22 — Confirmar pede um toque para abrir e outro para confirmar — é onde cabe o lembrete de
+  olhar o extrato.
 
 ## Perguntas abertas
 - O que evitar de cada referência (assumido acima).
