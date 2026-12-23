@@ -120,8 +120,8 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 - [x] Webhook valida `X-Webhook-Secret` em tempo constante e o HMAC sobre o corpo bruto
 - [x] Evento repetido ou fora de ordem libera **um** período por compra
 - [x] Pagamento sem webhook é recuperado por consulta à AbacatePay
-- [ ] Renovar antes do fim soma ao prazo; aviso no painel antes de vencer
-- [ ] Vencida, a página para de aceitar pedidos, mas agenda e reservas continuam acessíveis
+- [x] Renovar antes do fim soma ao prazo; aviso no painel antes de vencer
+- [x] Vencida, a página para de aceitar pedidos, mas agenda e reservas continuam acessíveis
 - [x] Segredos e query string do webhook não aparecem em log
 - [ ] Compra completa no modo teste, depois um Pix real pelo celular
 

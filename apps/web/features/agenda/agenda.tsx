@@ -12,17 +12,15 @@ import {
 } from "@racha/core";
 import type { PeriodSummary } from "@racha/core";
 import { ChevronDown, Menu, Plus, WifiOff } from "lucide-react";
-import { cn } from "cn";
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
+import { RenewalNotice } from "@/features/assinatura/renewal-notice";
 import { BrandHeader } from "@/features/quadra/brand-header";
 import { arenaUrl } from "@/features/quadra/format";
 import { usePanel } from "@/features/quadra/panel";
-import { statusOf } from "@/features/quadra/situation";
 import { isApiError, messageOf } from "@/lib/api";
 import { useNow } from "./clock";
 import { readBooking, useAgenda, windowOf, WINDOW_DAYS } from "./data";
@@ -141,7 +139,7 @@ export function AgendaScreen({ account, arena }: { account: Account; arena: Aren
       </BrandHeader>
       <main className="flex flex-1 flex-col gap-4 pb-6">
         <div ref={aboveRef} className="grid grid-cols-1 gap-4">
-          {statusOf(arena) === "expired" && <RenewNotice />}
+          <RenewalNotice arena={arena} />
           {agenda && error !== undefined && !isApiError(error, "unauthenticated") && (
             <Stale error={error} loadedAt={agenda.loadedAt} isLoading={isLoading} onRetry={reload} />
           )}
@@ -436,23 +434,6 @@ function CopyFreeHours({
     >
       Copiar livres
     </CopyButton>
-  );
-}
-
-function RenewNotice() {
-  return (
-    <Alert variant="destructive">
-      <p>
-        <strong className="font-semibold">Mensalidade vencida.</strong> Sua página abre, mas não aceita
-        pedidos novos. A agenda continua funcionando.
-      </p>
-      <Link
-        href="/painel/assinatura"
-        className={cn(buttonVariants({ variant: "outline", className: "mt-2.5 w-full text-foreground" }))}
-      >
-        Renovar mensalidade
-      </Link>
-    </Alert>
   );
 }
 
