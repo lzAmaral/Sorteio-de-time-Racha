@@ -51,6 +51,13 @@ export function PayBar({
       >
         {isOpening ? "Gerando o Pix…" : needsHelp ? "Tentar de novo" : label}
       </Button>
+      <p className="w-full text-center text-sm text-balance text-muted-foreground">
+        Mudou de ideia em 7 dias? Devolvemos tudo. Ao pagar, você aceita os{" "}
+        <a href="/termos" target="_blank" rel="noopener" className="underline underline-offset-4">
+          termos de uso
+        </a>
+        .
+      </p>
       {children}
     </ActionBar>
   );

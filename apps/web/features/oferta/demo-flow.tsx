@@ -166,6 +166,7 @@ function Client({
           choice={choice}
           onChange={onChange}
           starts={starts}
+          titleAs="h3"
         />
       </div>
       <ActionBar>

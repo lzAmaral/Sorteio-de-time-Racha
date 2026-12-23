@@ -34,6 +34,7 @@ export function ArenaPage({
   starts,
   emptyMessage = "Nenhum horário livre neste dia.",
   notice,
+  titleAs,
 }: {
   arena: Pick<PublicArena, "name" | "city" | "address" | "cancellationPolicy" | "courts">;
   /** Data de hoje no relógio da quadra. */
@@ -47,13 +48,14 @@ export function ArenaPage({
   emptyMessage?: React.ReactNode;
   /** Aviso sobre os horários, logo acima deles. */
   notice?: React.ReactNode;
+  titleAs?: React.ComponentProps<typeof ArenaHeader>["as"];
 }) {
   const id = useId();
   const dayStrip = useChosenInView(choice.date);
   const times = useSteadyHeight(starts === null);
   return (
     <div className="grid gap-6">
-      <ArenaHeader arena={arena} />
+      <ArenaHeader arena={arena} as={titleAs} />
 
       <OptionGroup ref={dayStrip} legend="Dia" scroll>
         {days.map((date) => (
@@ -145,12 +147,19 @@ export function ArenaPage({
 }
 
 /** Nome e endereço da quadra. */
-export function ArenaHeader({ arena }: { arena: Pick<PublicArena, "name" | "city" | "address"> }) {
+export function ArenaHeader({
+  arena,
+  as: Title = "h1",
+}: {
+  arena: Pick<PublicArena, "name" | "city" | "address">;
+  /** Dentro de outra página, que já tem o título dela. */
+  as?: "h1" | "h3";
+}) {
   return (
     <header>
-      <h1 className="text-2xl leading-tight font-semibold tracking-tight break-words">
+      <Title className="text-2xl leading-tight font-semibold tracking-tight break-words">
         {arena.name}
-      </h1>
+      </Title>
       <p className="mt-1.5 flex gap-1.5 text-muted-foreground">
         <MapPin aria-hidden="true" className="mt-1 size-4 shrink-0" />
         <span className="min-w-0 break-words">
