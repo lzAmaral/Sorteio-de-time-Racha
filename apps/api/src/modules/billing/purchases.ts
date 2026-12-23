@@ -50,6 +50,14 @@ const RECOVERY_BATCH = 10;
 const OPEN: StoredPurchase["status"][] = ["pendente", "expirada"];
 
 /**
+ * Compra paga também é conferida, uma vez por dia, pelo reembolso cujo webhook não chegou. O
+ * arrependimento vale por 7 dias, e o resto é folga para acordo e disputa.
+ */
+const REFUND_WINDOW_MS = 30 * 24 * 60 * 60_000;
+const REFUND_CHECK_MS = 24 * 60 * 60_000;
+const REFUND_BATCH = 5;
+
+/**
  * Compra um período. A compra é gravada antes da cobrança: se algo cair no meio, repetir
  * com a mesma `requestId` retoma do ponto em que parou, sem duplicar compra nem cobrança.
  *
@@ -206,8 +214,8 @@ const close = (db: Db, id: string, status: "cancelada" | "expirada", now: number
 
 /**
  * Rede de segurança do cron: confere as compras recentes em aberto, começando pela que está
- * há mais tempo sem consulta. Assim o pagamento é liberado mesmo com a tela fechada e o
- * webhook perdido. A falha de uma compra não impede as outras.
+ * há mais tempo sem consulta. Assim o pagamento é liberado, e o reembolso percebido, mesmo com
+ * a tela fechada e o webhook perdido. A falha de uma compra não impede as outras.
  */
 export async function recoverPayments(
   db: Db,
@@ -227,12 +235,44 @@ export async function recoverPayments(
     )
     .orderBy(asc(purchases.updatedAt))
     .limit(RECOVERY_BATCH);
-  for (const { id } of open) {
+  const paid = await db
+    .select({ id: purchases.id })
+    .from(purchases)
+    .where(refundDue(now))
+    .orderBy(asc(purchases.updatedAt))
+    .limit(REFUND_BATCH);
+  const checks = [
+    ...open.map(({ id }) => () => refreshPurchase(db, config, id, now)),
+    ...paid.map(({ id }) => () => checkRefund(db, config, id, now)),
+  ];
+  for (const check of checks) {
     try {
-      await refreshPurchase(db, config, id, now);
+      await check();
     } catch (error) {
       logFailure(error);
     }
+  }
+}
+
+const refundDue = (now: number) =>
+  and(
+    eq(purchases.status, "paga"),
+    isNotNull(purchases.chargeId),
+    gt(purchases.paidAt, now - REFUND_WINDOW_MS),
+    lte(purchases.updatedAt, now - REFUND_CHECK_MS),
+  );
+
+/** Retira o período se a AbacatePay já devolveu o dinheiro. O `updatedAt` é o freio, como acima. */
+async function checkRefund(db: Db, config: AbacatePay, id: string, now: number): Promise<void> {
+  const [purchase] = await db
+    .update(purchases)
+    .set({ updatedAt: now })
+    .where(and(eq(purchases.id, id), refundDue(now)))
+    .returning();
+  if (!purchase?.chargeId) return;
+  const { chargeId } = purchase;
+  if ((await statusOrNull(config, chargeId)) === "REFUNDED") {
+    await revokePeriod(db, purchase, { chargeId, eventId: null, now });
   }
 }
 

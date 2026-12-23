@@ -144,7 +144,7 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 - [x] Limite de pedidos por aparelho e telefone, para ninguém travar a agenda (antes da primeira quadra real)
 - [ ] Backup do D1 fora da Cloudflare, com restauração ensaiada
 - [ ] Alerta no celular quando `/api/health` cair ou webhook falhar
-- [ ] Revisão de segurança com foco em acesso entre quadras e webhook
+- [x] Revisão de segurança com foco em acesso entre quadras e webhook
 - [ ] Fluxo completo testado em Android e iPhone, vindo do WhatsApp e do Instagram
 
 ### T12 — Presença e sorteio a partir da reserva (atualiza #10 e #16)

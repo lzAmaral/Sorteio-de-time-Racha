@@ -71,7 +71,12 @@ function createAuth(env: LoginEnv) {
       // sessão encerrada em outro aparelho ainda vale por até 5 minutos nele.
       cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
-    account: { updateAccountOnSignIn: false },
+    account: {
+      updateAccountOnSignIn: false,
+      // Quem manda é a conta do Google, não o e-mail: endereço de empresa pode passar para
+      // outra pessoa, que não pode herdar a quadra.
+      accountLinking: { enabled: false },
+    },
     databaseHooks: {
       // Guarda só o que usa: nada de token do Google, IP nem aparelho.
       account: {

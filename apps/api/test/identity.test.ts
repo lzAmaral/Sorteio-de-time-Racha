@@ -296,6 +296,20 @@ describe("entrar com Google", () => {
     expect(await db.select().from(user).where(eq(user.email, profile.email))).toHaveLength(1);
   });
 
+  it("outra conta do Google com o mesmo e-mail não herda a quadra", async () => {
+    const profile = newProfile();
+    await complete(profile);
+    const { status, location, cookies } = await complete({ ...profile, sub: newId() });
+    expect(status).toBe(302);
+    expect(location).toContain("error=");
+    expect(cookies.filter((cookie) => /session_token=[^;]/.test(cookie))).toEqual([]);
+    const { id } = (await db.select().from(user).where(eq(user.email, profile.email)).get())!;
+    expect(await db.select().from(account).where(eq(account.userId, id))).toHaveLength(1);
+    expect(await db.select().from(session).where(eq(session.userId, id))).toHaveLength(1);
+    // Quem é o dono continua entrando.
+    expect((await complete(profile)).location).toBe("/painel");
+  });
+
   it.each([
     ["outro site", EVIL],
     ["endereço sem protocolo", "//golpe.example"],

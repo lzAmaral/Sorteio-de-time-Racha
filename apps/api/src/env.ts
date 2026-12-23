@@ -4,6 +4,7 @@ import type { Account } from "@racha/contracts";
 export type RateLimitName =
   | "RATE_LIMIT_READ"
   | "RATE_LIMIT_WRITE"
+  | "RATE_LIMIT_BULK"
   | "RATE_LIMIT_BOOKING"
   | "RATE_LIMIT_LOGIN"
   | "RATE_LIMIT_PURCHASE"

@@ -27,6 +27,7 @@ const NAMES = Object.keys(CONFIGURED) as RateLimitName[];
 const EXAMPLES: Record<RateLimitName, [method: string, path: string]> = {
   RATE_LIMIT_READ: ["GET", "/api/public/arenas/arena-teste/availability"],
   RATE_LIMIT_WRITE: ["POST", "/api/arenas"],
+  RATE_LIMIT_BULK: ["POST", "/api/arenas/0123456789abcdefghijklmno/recurring-bookings"],
   RATE_LIMIT_BOOKING: ["POST", "/api/public/arenas/arena-teste/bookings"],
   RATE_LIMIT_LOGIN: ["POST", "/api/auth/sign-in/social"],
   RATE_LIMIT_PURCHASE: ["POST", "/api/billing/purchases"],

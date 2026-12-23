@@ -66,6 +66,7 @@ quadra), então os números são de um grupo, e não de uma pessoa.
 |---|---|---|
 | `RATE_LIMIT_READ` | 600 | 30 pessoas na mesma rede, com 10 consultas cada, usam metade |
 | `RATE_LIMIT_WRITE` | 120 | 30 pessoas confirmando presença juntas, com folga para mudar de ideia |
+| `RATE_LIMIT_BULK` | 20 | quadra, reserva manual e horário fixo do dono gravam muitas linhas por vez |
 | `RATE_LIMIT_BOOKING` | 10 | em um grupo, uma ou duas pessoas pedem o horário |
 | `RATE_LIMIT_LOGIN` | 20 | entrar gasta 2; dá 10 entradas |
 | `RATE_LIMIT_PURCHASE` | 10 | o dono compra uma vez por mês |
@@ -85,11 +86,16 @@ São exatos, inclusive com pedidos simultâneos.
 | Pedidos sem resposta, por telefone na mesma quadra | 4 | `MAX_PENDING`, em `modules/bookings/slots.ts` | dois rachas por semana, para esta semana e a próxima |
 | Pedidos sem resposta, por telefone no total | 6 | idem | os dois da semana em mais uma quadra, enquanto a primeira não responde |
 | Pedidos sem resposta, por quadra | 40 | idem | mais do que o dono recebe em um prazo de resposta, e ainda dá para recusar à mão |
+| Pedidos em 24 horas, por telefone na mesma quadra | 12 | `MAX_PER_DAY`, idem | conta os cancelados: quem pede e cancela sem parar também para |
+| Pedidos em 24 horas, por quadra | 300 | idem | cinco quadras lotadas, 16 horas por dia, dão 80 |
+| Horários fixos criados em 24 horas, por quadra | 60 | idem | cabe o cadastro de todos os mensalistas no primeiro dia; conta os excluídos |
+| Duração de um horário fixo | 4 horas | `MAX_RECURRING_MINUTES`, em `packages/contracts/src/bookings.ts` | um ano dele grava 2,2 mil linhas, contando criar e excluir |
 | Páginas de quadra, por conta | 5 | `MAX_ARENAS`, em `packages/contracts/src/arenas.ts` | rede pequena cabe; ninguém enche o banco com uma conta só |
 | Códigos Pix esperando pagamento, por quadra | 5 | `MAX_PENDING_PURCHASES`, em `modules/billing/purchases.ts` | os dois planos, com sobra para quem fecha a tela e volta |
 | Visitas contadas por hora, no site todo | 500 | `MAX_CLIENT_EVENTS_PER_HOUR`, em `modules/events/index.ts` | protege a cota de gravação do banco |
 
-Pedido respondido, cancelado ou vencido abre vaga na hora. Reserva que o dono lança não tem limite.
+Nos limites de espera, pedido respondido, cancelado ou vencido abre vaga na hora; nos de 24 horas,
+não. Reserva que o dono lança não tem limite.
 
 ### Alguém encheu a agenda de uma quadra
 
@@ -102,14 +108,38 @@ npm exec --workspace=@racha/api -- wrangler d1 execute DB --remote --command "
   UPDATE arenas SET published_at = NULL WHERE slug = 'endereco-da-quadra'"
 ```
 
+Se foram 300 em um dia, a página só volta a aceitar 24 horas depois. Para voltar antes, apague os
+falsos que não valem mais. **Não tem volta:** troque `DELETE` por `SELECT customer_name, status` e
+confira a lista antes.
+
+```bash
+npm exec --workspace=@racha/api -- wrangler d1 execute DB --remote --command "
+  DELETE FROM bookings WHERE arena_id = (SELECT id FROM arenas WHERE slug = 'endereco-da-quadra')
+    AND origin = 'online' AND paid_at IS NULL
+    AND (status IN ('cancelada', 'recusada', 'expirada')
+      OR (status = 'solicitada' AND expires_at < unixepoch() * 1000))
+    AND id NOT IN (SELECT booking_id FROM rachas)
+    AND created_at > (unixepoch() - 86400) * 1000"
+```
+
 ### O que estes limites não seguram
 
-A cota do plano grátis da Cloudflare é por dia: 5 milhões de linhas lidas e 100 mil gravadas no
-banco, e 100 mil requisições. Abrir a página de uma quadra lê cerca de 250 linhas, então **um único
-computador, dentro do limite, gasta a leitura do dia em cerca de meia hora**, e as reservas param
-até as 21h de Brasília. O sorteio continua. O Workers Paid (US$ 5 por mês) troca a cota diária por
-uma mensal de 25 bilhões de linhas lidas e 50 milhões gravadas, que esse mesmo computador não gasta
-nem ligado o mês inteiro. **Recomendação: assinar antes da primeira quadra pagante.**
+**Quem pede com o telefone de outra pessoa.** Sem conferir o número, quatro pedidos falsos impedem
+a pessoa de reservar pela página naquela quadra até a resposta ou o prazo, e doze, por 24 horas.
+Ela ainda reserva pelo WhatsApp. Conferir por SMS custaria por mensagem e tiraria reservas de quem
+tem pressa; fica para quando acontecer.
+
+**A cota do plano grátis.** Ela é por dia e vale para todas as quadras juntas: 5 milhões de linhas
+lidas e 100 mil gravadas no banco, e 100 mil requisições. Ao acabar, as reservas, a agenda e o login
+param até as 21h de Brasília; o sorteio continua. **Um único computador, dentro dos limites, gasta a
+leitura em cerca de meia hora** (abrir a página de uma quadra lê umas 250 linhas) **ou a gravação em
+cerca de 5 minutos** (com conta de dono, criando e excluindo horários fixos).
+
+O Workers Paid (US$ 5 por mês) troca a cota diária por uma mensal, de 25 bilhões de linhas lidas e 50
+milhões gravadas, e nada para quando ela acaba: cobra US$ 1 por milhão gravado a mais. O mesmo
+computador, ligado sem parar com uma conta, levaria cerca de uma semana para gravar os 50 milhões, e
+depois disso custaria uns US$ 7 por dia. **Recomendação: assinar antes da primeira quadra pagante e ligar o aviso
+de gasto** (painel da Cloudflare, **Notifications → Add → Usage Based Billing**).
 
 Com domínio próprio, dá para somar a regra gratuita de limite do WAF, que barra antes do Worker.
 Não ligue o Rocket Loader: a CSP bloqueia os scripts dele.
