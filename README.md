@@ -81,6 +81,9 @@ depois de um rollback, o código antigo roda com o banco novo. Por isso, migrati
 acrescenta: para remover ou renomear, primeiro publique o código que não usa mais a coluna,
 e só depois a migration.
 
+Para guardar uma cópia fora da Cloudflare e recuperar os dados, siga
+[Operação → Cópia de segurança](docs/operacao.md#cópia-de-segurança).
+
 ### Funil do dia
 
 ```bash

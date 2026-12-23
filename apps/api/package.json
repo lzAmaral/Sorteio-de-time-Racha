@@ -8,6 +8,7 @@
     "dev": "wrangler d1 migrations apply DB --local --force && wrangler dev",
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
     "boundaries": "node scripts/check-boundaries.mjs",
+    "backup": "node scripts/backup.ts",
     "funil": "node scripts/funnel.ts",
     "liberar": "node scripts/grant-period.ts",
     "test": "vitest run",

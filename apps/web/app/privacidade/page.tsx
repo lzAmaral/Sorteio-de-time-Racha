@@ -135,6 +135,10 @@ export default function PrivacidadePage() {
           ficam guardados até alguém pedir para apagar. Isso inclui a quadra que deixou de pagar: os
           dados continuam lá, caso ela queira voltar.
         </p>
+        <p>
+          O que for apagado some do site na hora, mas ainda pode ficar algumas semanas nas cópias de
+          segurança.
+        </p>
       </Section>
 
       <Section title="Seus direitos">

@@ -4,10 +4,9 @@
  * Uso, na raiz: npm run funil -- [AAAA-MM-DD] [--remote]
  * Sem data, é hoje. Sem `--remote`, é o banco local do `npm run dev:api`.
  */
-import { spawnSync } from "node:child_process";
-import { join } from "node:path";
 import { parseArgs } from "node:util";
 import type { UsageEventInput, UsageEventName } from "@racha/contracts";
+import { queryDb } from "./d1.ts";
 
 // O Node não carrega os pacotes do repositório, só os tipos deles. O `Record` faz o
 // typecheck falhar se um evento ou origem do contrato faltar aqui.
@@ -82,20 +81,7 @@ function main() {
   });
   if (positionals.length > 1) throw new Error("Informe uma data só.");
   const day = positionals[0] ?? brasiliaDay(Date.now());
-  const query = funnelQuery(day);
-  const target = values.remote ? "--remote" : "--local";
-  const { status, stdout, stderr } = spawnSync(
-    "wrangler",
-    ["d1", "execute", "DB", target, "--json", "--command", query],
-    { cwd: join(import.meta.dirname, ".."), encoding: "utf8" },
-  );
-  if (status !== 0) {
-    if (!values.remote && stdout.includes("no such table")) {
-      throw new Error("O banco local ainda não existe. Rode `npm run dev:api` uma vez.");
-    }
-    throw new Error(`O Wrangler não conseguiu consultar o banco:\n${stdout}${stderr}`);
-  }
-  const [{ results }] = JSON.parse(stdout) as [{ results: FunnelRow[] }];
+  const results = queryDb<FunnelRow>(funnelQuery(day), values.remote);
   const [year, month, date] = day.split("-");
   console.log(
     `\nFunil de ${date}/${month}/${year} (Brasília), banco ${values.remote ? "remoto" : "local"}\n`,
