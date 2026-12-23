@@ -127,10 +127,10 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 
 ### T09 — Oferta para quadras e páginas legais (nova)
 **Pastas:** `apps/web/app/{quadras,termos,privacidade}/`, `apps/web/components/landing-sections.tsx`, `apps/web/lib/site.ts`
-- [ ] Página para donos com demonstração navegável, preço e botão para começar
-- [ ] Página inicial mantém o sorteio e aponta donos de quadra para a oferta
-- [ ] Termos com cancelamento e reembolso; privacidade cobre nome e telefone de quem reserva
-- [ ] Contato de suporte visível
+- [x] Página para donos com demonstração navegável, preço e botão para começar
+- [x] Página inicial mantém o sorteio e aponta donos de quadra para a oferta
+- [x] Termos com cancelamento e reembolso; privacidade cobre nome e telefone de quem reserva
+- [ ] Contato de suporte visível (as telas estão prontas; falta preencher `NEXT_PUBLIC_SALES_WHATSAPP` e `SELLER` em `apps/web/lib/site.ts`)
 
 ### T10 — Métricas do funil (atualiza #6)
 **Pastas:** `apps/api/src/modules/events/`, `apps/web/lib/track.ts`

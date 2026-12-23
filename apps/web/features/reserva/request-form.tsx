@@ -196,7 +196,16 @@ export function RequestForm({
             {isLoading ? "Enviando pedido…" : "Enviar pedido"}
           </Button>
           <FieldDescription>
-            Só a quadra recebe seu nome e telefone. Este aparelho guarda os dois para a próxima vez.
+            Seu nome e telefone vão para a quadra, e este aparelho guarda os dois para a próxima vez.
+            Ao enviar, você aceita os{" "}
+            <a href="/termos" target="_blank" rel="noopener">
+              termos de uso
+            </a>{" "}
+            e a{" "}
+            <a href="/privacidade" target="_blank" rel="noopener">
+              privacidade
+            </a>
+            .
           </FieldDescription>
           {isSaved && (
             <Button

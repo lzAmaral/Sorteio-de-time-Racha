@@ -23,6 +23,35 @@ export const SITE_TAGLINE = "Cola a lista, define os times e pronto";
 export const SITE_DESCRIPTION =
   "Cola a lista do grupo, define quantos times e pronto: sorteio equilibrado, cor de colete pra cada time e o resultado pronto pra mandar no zap. Grátis, sem cadastro.";
 
+/**
+ * Quem vende a mensalidade. **Preencha os quatro campos aqui, e em nenhum outro lugar.** O
+ * Decreto 7.962/2013 (art. 2º) manda o site mostrar nome, CPF ou CNPJ, endereço físico e
+ * endereço eletrônico de quem vende. Enquanto faltar um deles, nenhuma página mostra o bloco.
+ */
+const SELLER = {
+  /** Razão social ou, se for pessoa física, nome completo. */
+  name: "",
+  /** Como deve aparecer: "CNPJ 00.000.000/0001-00". */
+  taxId: "",
+  /** Rua, número, cidade, estado e CEP. */
+  address: "",
+  email: "",
+};
+
+export const seller = (): typeof SELLER | null =>
+  Object.values(SELLER).every((value) => value.trim() !== "") ? SELLER : null;
+
+/** Data dos termos e da privacidade. Troque sempre que o texto de um deles mudar. */
+export const LEGAL_UPDATED_AT = "2026-12-23";
+
+/** Rodapé de todas as páginas abertas. */
+export const SITE_LINKS = [
+  { href: "/", label: "Sortear times" },
+  { href: "/quadras", label: "Para donos de quadra" },
+  { href: "/termos", label: "Termos de uso" },
+  { href: "/privacidade", label: "Privacidade" },
+];
+
 /** Os 3 passos do fluxo, repetidos em texto indexável abaixo da ferramenta. */
 export const STEPS: { title: string; body: string }[] = [
   {
@@ -61,7 +90,7 @@ export const FAQ: { question: string; answer: string }[] = [
   {
     question: "Funciona offline, na beira da quadra?",
     answer:
-      "Funciona. Depois da primeira visita o app fica disponível sem internet, então o 4G ruim da quadra não trava o sorteio. Nada é enviado pra servidor nenhum.",
+      "Funciona. Depois da primeira visita o app fica disponível sem internet, então o 4G ruim da quadra não trava o sorteio. Ele acontece no seu celular: a lista e as notas não são enviadas pra gente.",
   },
   {
     question: "Como marca quem é goleiro?",
