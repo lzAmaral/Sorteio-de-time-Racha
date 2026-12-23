@@ -10,37 +10,21 @@ import {
   occupiesCourt,
   weekdayOf,
 } from "@racha/core";
-import type { Weekday } from "@racha/core";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
-import { DeleteRecurring } from "@/features/agenda/booking-detail";
-import { BookingForm, WeeklyCreated } from "@/features/agenda/booking-form";
-import type { FormResult } from "@/features/agenda/booking-form";
+import type { WeeklyResult } from "@/features/agenda/booking-form";
 import { useNow } from "@/features/agenda/clock";
 import { useAgenda, WINDOW_DAYS } from "@/features/agenda/data";
+import { LazySheet } from "@/features/agenda/lazy-sheet";
 import { capitalized, courtName, dateOf, todayOf } from "@/features/agenda/model";
-import { Sheet } from "@/features/agenda/sheet";
 import { messageOf } from "@/lib/api";
+import type { OpenedRecurring, Recurring } from "./recurring-sheet";
 import { StepForm } from "./step-form";
 import type { StepProps } from "./use-step-form";
 
-interface Recurring {
-  id: string;
-  customerName: string;
-  courtId: string;
-  priceCents: number | null;
-  /** Dia da semana da noite em que a quadra abriu. */
-  weekday: Weekday;
-  /** "19h às 20h30". */
-  hours: string;
-}
-
-type Opened =
-  | { kind: "form" }
-  | { kind: "created"; result: Extract<FormResult, { kind: "weekly" }> }
-  | { kind: "delete"; item: Recurring };
+const loadSheet = () => import("./recurring-sheet").then(({ RecurringSheet }) => RecurringSheet);
 
 /**
  * Quem joga toda semana. Entra antes de publicar, para a página não mostrar como livre o que
@@ -50,10 +34,7 @@ export function RecurringStep({ accountId, arena, isEditing, onDone, onBack }: S
   const now = useNow();
   const today = todayOf(arena!.courts, now);
   const { items, error, isLoading, reload, remember, forget } = useRecurring(arena!, today);
-  const [opened, setOpened] = useState<Opened | null>(null);
-  // Mantém o conteúdo enquanto a folha desce.
-  const [shown, setShown] = useState(opened);
-  if (opened && opened !== shown) setShown(opened);
+  const [opened, setOpened] = useState<OpenedRecurring | null>(null);
   const form = useForm();
   const isEmpty = items !== undefined && items.length === 0;
 
@@ -126,36 +107,21 @@ export function RecurringStep({ accountId, arena, isEditing, onDone, onBack }: S
       </StepForm>
 
       {/* Fora do formulário do passo: um formulário não pode ficar dentro de outro. */}
-      <Sheet isOpen={opened !== null} isForm={shown?.kind === "form"} onClose={() => setOpened(null)}>
-        {shown?.kind === "form" && (
-          <BookingForm
-            accountId={accountId}
-            arena={arena!}
-            today={today}
-            now={now}
-            start={{ courtId: arena!.courts[0]!.id, date: today, startsAt: null }}
-            onlyWeekly
-            onSaved={(result) => {
-              if (result.kind !== "weekly") return;
-              remember(result);
-              // A lista já mostra que deu certo; só o que ficou de fora precisa ser dito.
-              setOpened(result.skipped > 0 ? { kind: "created", result } : null);
-            }}
-          />
-        )}
-        {shown?.kind === "created" && (
-          <WeeklyCreated result={shown.result} onClose={() => setOpened(null)} />
-        )}
-        {shown?.kind === "delete" && (
-          <DeleteRecurring
-            recurringId={shown.item.id}
-            customerName={shown.item.customerName}
-            title={`${capitalized(formatWeekly(shown.item.weekday))}, ${shown.item.hours}`}
-            onBack={() => setOpened(null)}
-            onDeleted={() => forget(shown.item.id)}
-          />
-        )}
-      </Sheet>
+      <LazySheet
+        load={loadSheet}
+        isOpen={opened !== null}
+        onClose={() => setOpened(null)}
+        props={{
+          accountId,
+          arena: arena!,
+          today,
+          now,
+          opened,
+          onOpen: setOpened,
+          onCreated: remember,
+          onDeleted: forget,
+        }}
+      />
     </>
   );
 }
@@ -190,7 +156,7 @@ function useRecurring(arena: Arena, today: string) {
       thisWeek.reload();
       nextWeek.reload();
     },
-    remember: ({ id, body }: Extract<FormResult, { kind: "weekly" }>) =>
+    remember: ({ id, body }: WeeklyResult) =>
       setCreated((list) => [
         ...list,
         {

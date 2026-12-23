@@ -7,7 +7,7 @@ import { formatPhone } from "@/features/quadra/format";
 import { ArenaMenu } from "./arena-menu";
 import { BookingDetail, DeleteRecurring } from "./booking-detail";
 import { BookingForm, WeeklyCreated } from "./booking-form";
-import type { FormResult, FormStart } from "./booking-form";
+import type { FormStart, WeeklyResult } from "./booking-form";
 import { useBooking } from "./data";
 import { capitalized, dateOf, statusNow } from "./model";
 import { forgetRelease, sendRelease, useReleases } from "./releases";
@@ -54,7 +54,7 @@ export function Sheets(props: SheetsProps) {
 
 function Content({ opened, ...props }: SheetsProps & { opened: Opened }) {
   const { account, arena, today, now, onOpen, onCreated } = props;
-  const [weekly, setWeekly] = useState<Extract<FormResult, { kind: "weekly" }>>();
+  const [weekly, setWeekly] = useState<WeeklyResult>();
   switch (opened.kind) {
     case "menu":
       return <ArenaMenu account={account} arena={arena} />;

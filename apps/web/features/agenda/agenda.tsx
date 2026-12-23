@@ -15,7 +15,6 @@ import { ChevronDown, Menu, Plus, WifiOff } from "lucide-react";
 import { cn } from "cn";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ComponentType } from "react";
 import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -32,6 +31,7 @@ import type { View } from "./day-nav";
 import { DayTimeline } from "./day-timeline";
 import type { FreeSlot } from "./day-timeline";
 import { takeForm } from "./form-draft";
+import { LazySheet } from "./lazy-sheet";
 import {
   capitalized,
   columnsOf,
@@ -47,9 +47,11 @@ import type { Column } from "./model";
 import { PendingList } from "./pending-list";
 import { sendRelease, startReleases, useReleases } from "./releases";
 import { floorHour } from "./scale";
-import type { Opened, SheetsProps } from "./sheets";
+import type { Opened } from "./sheets";
 import { UnsentReleases } from "./unsent-releases";
 import { WeekView } from "./week-view";
+
+const loadSheets = () => import("./sheets").then(({ Sheets }) => Sheets);
 
 /** Início do painel com a página no ar: o que falta responder e, depois, o dia. */
 export function AgendaScreen({ account, arena }: { account: Account; arena: Arena }) {
@@ -65,7 +67,6 @@ export function AgendaScreen({ account, arena }: { account: Account; arena: Aren
 
   const [opened, setOpened] = useState<Opened | null>(null);
   const [created, setCreated] = useState<Booking>();
-  const { Sheets, isLate, load } = useSheets(opened !== null);
   const { gone, dismiss } = useGone(arena.id, agenda, now);
   const aboveRef = useStableScroll();
 
@@ -145,7 +146,7 @@ export function AgendaScreen({ account, arena }: { account: Account; arena: Aren
             <Stale error={error} loadedAt={agenda.loadedAt} isLoading={isLoading} onRetry={reload} />
           )}
           <UnsentReleases arena={arena} agenda={agenda} today={today} />
-  
+
           {!agenda && !isBroken && <div className="h-6 w-3/5 animate-pulse rounded-lg bg-muted" />}
           {agenda && (
             <PendingList
@@ -227,20 +228,12 @@ export function AgendaScreen({ account, arena }: { account: Account; arena: Aren
         </ActionBar>
       )}
 
-      {Sheets ? (
-        <Sheets
-          account={account}
-          arena={arena}
-          agenda={agenda}
-          today={today}
-          now={now}
-          opened={opened}
-          onOpen={open}
-          onCreated={showCreated}
-        />
-      ) : (
-        opened && <OpeningSheet isLate={isLate} onRetry={load} onClose={() => setOpened(null)} />
-      )}
+      <LazySheet
+        load={loadSheets}
+        isOpen={opened !== null}
+        onClose={() => setOpened(null)}
+        props={{ account, arena, agenda, today, now, opened, onOpen: open, onCreated: showCreated }}
+      />
     </>
   );
 }
@@ -278,9 +271,14 @@ function DayView({
   // Leva até a reserva que acabou de entrar.
   useEffect(() => {
     if (!created) return;
-    document
-      .querySelector(`[data-booking="${created.id}"]`)
-      ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    // Lançada depois de acontecer: está no trecho recolhido.
+    if (created.startsAt < hour) setShowEarlier(true);
+    requestAnimationFrame(() =>
+      document
+        .querySelector(`[data-booking="${created.id}"]`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só quando entra uma reserva.
   }, [created]);
 
   function showPeriod({ firstFreeAt }: PeriodSummary) {
@@ -500,60 +498,6 @@ function LoadingDay({ failure }: { failure?: unknown }) {
   );
 }
 
-/** Responde ao toque enquanto o resto da tela chega pela rede. */
-function OpeningSheet({
-  isLate,
-  onRetry,
-  onClose,
-}: {
-  isLate: boolean;
-  onRetry: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end bg-black/45" onClick={onClose}>
-      <div
-        role="status"
-        className="mx-auto grid min-h-40 w-full max-w-md place-items-center gap-3 rounded-t-xl bg-background p-4 text-center"
-        onClick={(event) => event.stopPropagation()}
-      >
-        {isLate ? (
-          <>
-            <p>Sem internet para abrir. Confira a conexão.</p>
-            <Button variant="outline" onClick={onRetry}>
-              Tentar de novo
-            </Button>
-          </>
-        ) : (
-          "Abrindo…"
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** Busca as folhas quando a tela sossega, ou na hora em que a pessoa toca em algo. */
-function useSheets(isNeeded: boolean) {
-  const [Sheets, setSheets] = useState<ComponentType<SheetsProps>>();
-  const [isLate, setLate] = useState(false);
-
-  function load() {
-    setLate(false);
-    import("./sheets").then(
-      (module) => setSheets(() => module.Sheets),
-      () => setLate(true),
-    );
-  }
-
-  useEffect(() => {
-    if (Sheets) return;
-    if (isNeeded) return load();
-    const timer = setTimeout(load, 300);
-    return () => clearTimeout(timer);
-  }, [isNeeded, Sheets]);
-  return { Sheets, isLate, load };
-}
-
 /**
  * O que fica acima da agenda cresce e encolhe sozinho: chega pedido, outro vence. Quem já
  * rolou até o dia não pode ver a tela pular. O Chrome compensa sozinho; o Safari, não.
@@ -564,13 +508,27 @@ function useStableScroll() {
     const element = ref.current;
     if (!element || CSS.supports("overflow-anchor", "auto")) return;
     let height = element.offsetHeight;
+    let scrolled = window.scrollY;
+    const remember = () => {
+      scrolled = window.scrollY;
+    };
     const observer = new ResizeObserver(() => {
       const grown = element.offsetHeight - height;
       height = element.offsetHeight;
-      if (grown !== 0 && element.getBoundingClientRect().bottom - grown < 0) window.scrollBy(0, grown);
+      if (grown === 0) return;
+      // Perto do fim, a página que encolhe já sobe um pouco sozinha: esse tanto não conta de novo.
+      const clamped = Math.max(0, scrolled - window.scrollY);
+      if (element.getBoundingClientRect().bottom - grown - clamped < 0) {
+        window.scrollBy(0, grown + clamped);
+      }
+      remember();
     });
+    window.addEventListener("scroll", remember, { passive: true });
     observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      window.removeEventListener("scroll", remember);
+      observer.disconnect();
+    };
   }, []);
   return ref;
 }

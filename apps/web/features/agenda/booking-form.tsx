@@ -62,9 +62,16 @@ export interface FormStart {
   until?: string;
 }
 
-export type FormResult =
-  | { kind: "single"; booking: Booking }
-  | { kind: "weekly"; id: string; body: RecurringBookingInput; created: number; skipped: number };
+export interface WeeklyResult {
+  kind: "weekly";
+  id: string;
+  body: RecurringBookingInput;
+  /** Datas que entraram e datas que já tinham reserva. */
+  created: number;
+  skipped: number;
+}
+
+export type FormResult = { kind: "single"; booking: Booking } | WeeklyResult;
 
 interface Values {
   courtId: string;
@@ -746,7 +753,7 @@ export function WeeklyCreated({
   result: { body, created, skipped },
   onClose,
 }: {
-  result: Extract<FormResult, { kind: "weekly" }>;
+  result: WeeklyResult;
   onClose: () => void;
 }) {
   return (
