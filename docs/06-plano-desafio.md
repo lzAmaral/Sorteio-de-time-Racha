@@ -149,10 +149,10 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 
 ### T12 — Presença e sorteio a partir da reserva (atualiza #10 e #16)
 **Pastas:** `apps/api/src/modules/rachas/`, `apps/web/features/presenca/`, `apps/web/app/r/`, `apps/web/components/sorteio-flow.tsx`
-- [ ] Quem reservou cria a lista com um toque e manda o link no grupo
-- [ ] Jogador confirma sem conta; acima do limite vira reserva, na ordem de confirmação
-- [ ] Confirmados entram direto no sorteio, que segue funcionando sozinho e offline
-- [ ] Link leva à página da quadra para a próxima reserva
+- [x] Quem reservou cria a lista com um toque e manda o link no grupo
+- [x] Jogador confirma sem conta; acima do limite vira reserva, na ordem de confirmação
+- [x] Confirmados entram direto no sorteio, que segue funcionando sozinho e offline
+- [x] Link leva à página da quadra para a próxima reserva
 
 ### T13 — Venda (atualiza #20; dono, com apoio de IA)
 - [ ] Demonstração de 10 minutos: reservar um horário da quadra **do próprio dono** na frente dele

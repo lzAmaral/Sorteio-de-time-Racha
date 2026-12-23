@@ -1,24 +1,33 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { RachaScreen } from "@/features/presenca/racha-screen";
+import { PageColumn } from "@/features/reserva/page-column";
 import { SITE_NAME } from "@/lib/site";
 
+const title = "Você vai? Confirme sua presença";
+const description = "Veja quando é o jogo e quem já confirmou. Responda na hora, sem criar conta.";
+
+/** Igual para todas: nome de jogador não aparece na prévia do link. */
 export const metadata: Metadata = {
-  title: `Lista de presença — ${SITE_NAME}`,
+  title: `${title} — ${SITE_NAME}`,
+  description,
+  alternates: { canonical: null },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: SITE_NAME,
+    title,
+    description,
+    images: [{ url: "/icons/icon-512.png", width: 512, height: 512, alt: SITE_NAME }],
+  },
+  twitter: { card: "summary", title, description },
   robots: { index: false, follow: false },
 };
 
-/** Página provisória de `/r/:token`, entregue pelo Worker. A T12 a substitui. */
+/** `/r/:token`, entregue pelo Worker. O token só existe no navegador. */
 export default function PresencaPage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
-      <h1 className="text-2xl font-semibold tracking-tight">Lista de presença</h1>
-      <p className="text-muted-foreground">Em breve você vai confirmar presença no racha por aqui.</p>
-      <Link
-        href="/"
-        className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 font-medium text-primary-foreground"
-      >
-        Sortear times
-      </Link>
-    </main>
+    <PageColumn>
+      <RachaScreen />
+    </PageColumn>
   );
 }

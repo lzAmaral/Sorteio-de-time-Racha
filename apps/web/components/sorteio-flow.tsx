@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   canSwap,
   drawTeams,
   formatWhatsApp,
   parseList,
+  playersFromAttendance,
   splitReserves,
   swapPlayers,
   whatsAppShareUrl,
@@ -43,6 +44,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { StarRating } from "@/components/star-rating";
+import { takeDrawList, type DrawList } from "@/features/presenca/draw-list";
 import { cn } from "@/lib/utils";
 
 type Step = "lista" | "config" | "resultado";
@@ -54,6 +56,24 @@ interface StoredNote {
 
 const NOTES_KEY = "racha:notas";
 const CONFIG_KEY = "racha:config";
+const DRAFT_KEY = "racha:lista";
+
+/**
+ * A lista que está sendo montada nesta aba. Sobrevive a recarregar e avisa quando a de um jogo
+ * chega por cima. Some quando a aba fecha.
+ */
+interface Draft {
+  rawText: string;
+  players: Player[];
+  /** O jogo, quando veio da lista de presença. */
+  game: Game | null;
+  /** Mudou à mão: trazer a lista do jogo de novo perderia algo. */
+  isEdited: boolean;
+}
+
+type Game = Pick<DrawList, "token" | "title">;
+
+const EMPTY_DRAFT: Draft = { rawText: "", players: [], game: null, isEdited: false };
 
 const PLACEHOLDER = [
   "Cola aqui a lista, do jeito que ela está no grupo:",
@@ -80,7 +100,37 @@ function saveNote(player: Player) {
     skill: player.skill,
     gk: player.isGoalkeeper,
   };
-  localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+  save("localStorage", NOTES_KEY, notes);
+}
+
+/** Grava, ou apaga com `null`. Navegador que não deixa gravar não pode parar o sorteio. */
+function save(area: "localStorage" | "sessionStorage", key: string, value: unknown) {
+  try {
+    if (value === null) window[area].removeItem(key);
+    else window[area].setItem(key, JSON.stringify(value));
+  } catch {
+    // Vale enquanto a página estiver aberta.
+  }
+}
+
+function loadDraft(): Draft | null {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null") as Draft | null;
+    return draft?.players.length || draft?.rawText ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A lista de presença como lista do sorteio, com as notas que já estão neste aparelho. */
+function draftFrom({ confirmed, waitlist, ...game }: DrawList): Draft {
+  const notes = loadNotes();
+  const skillOf = (name: string) => notes[name.toLowerCase()]?.skill;
+  return {
+    ...EMPTY_DRAFT,
+    players: playersFromAttendance({ confirmed, waitlist }, skillOf),
+    game,
+  };
 }
 
 export function SorteioFlow() {
@@ -92,6 +142,12 @@ export function SorteioFlow() {
   const [teams, setTeams] = useState<Team[] | null>(null);
   const [copied, setCopied] = useState(false);
   const [newName, setNewName] = useState("");
+  /** Jogo da lista de presença, no lugar da lista colada. */
+  const [game, setGame] = useState<Game | null>(null);
+  const [isEdited, setEdited] = useState(false);
+  /** A lista de um jogo chegou, e já havia outra sendo montada: a pessoa escolhe. */
+  const [arrival, setArrival] = useState<{ incoming: Draft; current: Draft } | null>(null);
+  const [isRestored, setRestored] = useState(false);
   /** Jogador em "modo troca" (primeiro toque). */
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** Jogador que recebeu toque inválido — dispara shake + ring vermelho. */
@@ -117,8 +173,33 @@ export function SorteioFlow() {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(CONFIG_KEY, JSON.stringify({ teamCount, mode }));
+    save("localStorage", CONFIG_KEY, { teamCount, mode });
   }, [teamCount, mode]);
+
+  function open(draft: Draft) {
+    setRawText(draft.rawText);
+    setPlayers(draft.players);
+    setGame(draft.game);
+    setEdited(draft.isEdited);
+    setArrival(null);
+  }
+
+  // Antes de pintar: quem vem da lista de presença já encontra os jogadores.
+  useLayoutEffect(() => {
+    const current = loadDraft();
+    const list = takeDrawList();
+    const incoming = list && draftFrom(list);
+    const isUpdate = current?.game?.token === list?.token && !current?.isEdited;
+    if (incoming && current && !isUpdate) setArrival({ incoming, current });
+    else if (incoming ?? current) open((incoming ?? current)!);
+    setRestored(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isRestored || arrival) return;
+    const isEmpty = players.length === 0 && !rawText;
+    save("sessionStorage", DRAFT_KEY, isEmpty ? null : { rawText, players, game, isEdited });
+  }, [isRestored, arrival, rawText, players, game, isEdited]);
 
   function readList() {
     const parsed = parseList(rawText);
@@ -137,6 +218,8 @@ export function SorteioFlow() {
   }
 
   function updatePlayer(id: string, patch: Partial<Player>) {
+    // A nota volta sozinha com o nome; o resto, não.
+    if (patch.skill === undefined) setEdited(true);
     setPlayers((current) =>
       current.map((p) => {
         if (p.id !== id) return p;
@@ -161,6 +244,7 @@ export function SorteioFlow() {
       },
     ]);
     setNewName("");
+    setEdited(true);
   }
 
   useEffect(
@@ -301,27 +385,52 @@ export function SorteioFlow() {
     <div className="flex flex-col gap-4">
       <StepNav current={stepIndex} />
 
-      {step === "lista" && (
+      {step === "lista" && arrival && (
+        <ChooseList {...arrival} onChoose={open} />
+      )}
+
+      {step === "lista" && !arrival && (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle>Cola a lista do grupo</CardTitle>
-              <CardDescription>
-                Números, seções de goleiro e de reservas, ✅ de confirmação —
-                pode colar do jeito que estiver.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Textarea
-                value={rawText}
-                onChange={(e) => setRawText(e.target.value)}
-                onBlur={readList}
-                placeholder={PLACEHOLDER}
-                rows={8}
-                className="resize-none font-mono text-[13px] leading-5"
-              />
-            </CardContent>
-          </Card>
+          {game ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Lista de presença</CardTitle>
+                <CardDescription>
+                  {game.title}. Quem confirmou já está aqui embaixo
+                  {reserves.length > 0 && ", e a fila de espera entrou como reserva"}.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => open(EMPTY_DRAFT)}
+                >
+                  Usar outra lista
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle>Cola a lista do grupo</CardTitle>
+                <CardDescription>
+                  Números, seções de goleiro e de reservas, ✅ de confirmação —
+                  pode colar do jeito que estiver.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Textarea
+                  value={rawText}
+                  onChange={(e) => setRawText(e.target.value)}
+                  onBlur={readList}
+                  placeholder={PLACEHOLDER}
+                  rows={8}
+                  className="resize-none font-mono text-[13px] leading-5"
+                />
+              </CardContent>
+            </Card>
+          )}
 
           {players.length > 0 && (
             <Card size="sm">
@@ -402,9 +511,10 @@ export function SorteioFlow() {
                         size="icon-sm"
                         aria-label={`Remover ${p.name}`}
                         className="size-7 text-placeholder hover:text-destructive"
-                        onClick={() =>
-                          setPlayers((cur) => cur.filter((x) => x.id !== p.id))
-                        }
+                        onClick={() => {
+                          setPlayers((cur) => cur.filter((x) => x.id !== p.id));
+                          setEdited(true);
+                        }}
                       >
                         <X />
                       </Button>
@@ -748,6 +858,52 @@ export function SorteioFlow() {
     </div>
   );
 }
+
+/** Nenhuma das duas listas se perde sem a pessoa escolher. */
+function ChooseList({
+  incoming,
+  current,
+  onChoose,
+}: {
+  incoming: Draft;
+  current: Draft;
+  onChoose: (draft: Draft) => void;
+}) {
+  const names = current.players.map(({ name }) => name);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Qual lista você quer usar?</CardTitle>
+        <CardDescription>
+          Você já estava montando uma lista aqui
+          {names.length > 0 && `, com ${countPlayers(current)}: ${preview(names)}`}
+          . Se trocar, ela se perde.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-2">
+        <Button
+          size="lg"
+          className="h-auto min-h-12 py-2 whitespace-normal"
+          onClick={() => onChoose(incoming)}
+        >
+          Usar a do jogo, com {countPlayers(incoming)}
+        </Button>
+        <Button variant="outline" size="lg" onClick={() => onChoose(current)}>
+          Ficar com a que eu montei
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+const countPlayers = ({ players }: Draft) =>
+  `${players.length} ${players.length === 1 ? "jogador" : "jogadores"}`;
+
+/** "Ana, Beto, Caio e mais 9" */
+const preview = (names: readonly string[]) =>
+  names.length <= 4
+    ? names.join(", ")
+    : `${names.slice(0, 3).join(", ")} e mais ${names.length - 3}`;
 
 function StepNav({ current }: { current: number }) {
   const steps = ["Lista", "Times", "Resultado"];

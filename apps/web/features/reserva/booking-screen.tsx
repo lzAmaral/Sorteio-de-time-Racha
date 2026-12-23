@@ -3,7 +3,7 @@
 import type { BookingByLink } from "@racha/contracts";
 import { formatCents, utcToLocal } from "@racha/core";
 import { cn } from "cn";
-import { Ban, Check, ChevronLeft, Clock, MessageCircle, X } from "lucide-react";
+import { Ban, Check, ChevronLeft, Clock, Lock, MessageCircle, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
@@ -11,6 +11,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
+import { Invite } from "@/features/presenca/invite";
 import { api, isApiError, messageOf } from "@/lib/api";
 import { idInPath, useAddress } from "./address";
 import { RETRY } from "./availability";
@@ -108,7 +109,7 @@ function Booking({
   onChange: (booking: BookingByLink) => void;
   onReload: () => void;
 }) {
-  const { arena, status, courtName, startsAt, endsAt, priceCents, paid, pix } = booking;
+  const { arena, status, courtName, startsAt, endsAt, priceCents, paid, pix, rachaToken } = booking;
   const isWaiting = status === "solicitada";
   const isActive = isWaiting || status === "confirmada";
   const isOver = !isActive && status !== "concluida";
@@ -153,6 +154,14 @@ function Booking({
         </section>
 
         {isActive && !paid && <Payment pix={pix} priceCents={priceCents} isWaiting={isWaiting} />}
+        {status === "confirmada" && (rachaToken ? endsAt : startsAt) > Date.now() && (
+          <Invite
+            booking={booking}
+            isMain={paid || !pix}
+            onCreated={(rachaToken) => onChange({ ...booking, rachaToken })}
+            onFailed={onReload}
+          />
+        )}
         {status === "confirmada" && (
           <a
             href={questionMessage(booking)}
@@ -369,14 +378,16 @@ function KeepLink() {
   return (
     <section className="grid gap-3 border-t pt-5">
       <div className="leading-snug">
-        <h2 className="font-semibold">Guarde o link desta página</h2>
+        <h2 className="flex items-center gap-2 font-semibold">
+          <Lock aria-hidden="true" className="size-4 shrink-0" /> O link desta página é só seu
+        </h2>
         <p className="mt-1 text-muted-foreground">
-          É por ele que você acompanha a reserva. Não mande no grupo: quem abre também pode cancelar.
+          Guarde para acompanhar a reserva. Não mande no grupo: quem abre também pode cancelar.
         </p>
       </div>
       <div className={canShare ? "grid grid-cols-2 gap-2" : "grid"}>
         <CopyButton variant="outline" className="px-2" text={url}>
-          Copiar link
+          Copiar para mim
         </CopyButton>
         {canShare && (
           <Button
