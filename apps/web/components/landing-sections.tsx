@@ -1,5 +1,5 @@
-import { ChevronDown } from "lucide-react";
-import { FAQ, STEPS } from "@/lib/site";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { FAQ, SITE_LINKS, STEPS } from "@/lib/site";
 
 /**
  * Conteúdo da landing abaixo da ferramenta (issue #7).
@@ -49,7 +49,18 @@ export function ComoFunciona() {
   );
 }
 
+/** Dúvidas do sorteio e, no fim da página, o caminho para as outras. */
 export function PerguntasFrequentes() {
+  return (
+    <>
+      <Duvidas />
+      <ConviteQuadra />
+      <OutrasPaginas />
+    </>
+  );
+}
+
+function Duvidas() {
   return (
     <section
       aria-labelledby="faq"
@@ -78,5 +89,45 @@ export function PerguntasFrequentes() {
         ))}
       </div>
     </section>
+  );
+}
+
+/**
+ * Convite para donos de quadra, depois de tudo o que é do sorteio. É `<a>`, e não `Link`: não
+ * soma JavaScript à página nem baixa a outra antes da hora no 4G de quem só quer sortear.
+ */
+function ConviteQuadra() {
+  return (
+    <a
+      href="/quadras"
+      className="mt-4 flex min-h-14 items-center gap-3 rounded-lg border bg-background px-4 py-3 leading-snug transition-colors outline-none hover:border-input focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="flex-1">
+        <span className="block text-sm font-medium tracking-tight">Tem uma quadra para alugar?</span>
+        <span className="mt-0.5 block text-[13px] text-muted-foreground">
+          Seu cliente reserva pelo celular e você só confirma.
+        </span>
+      </span>
+      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </a>
+  );
+}
+
+function OutrasPaginas() {
+  return (
+    <nav
+      aria-label="Outras páginas"
+      className="mt-5 flex flex-wrap justify-center gap-x-5 text-[13px] text-muted-foreground"
+    >
+      {SITE_LINKS.filter(({ href }) => href !== "/").map(({ href, label }) => (
+        <a
+          key={href}
+          href={href}
+          className="flex min-h-11 items-center rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {label}
+        </a>
+      ))}
+    </nav>
   );
 }
