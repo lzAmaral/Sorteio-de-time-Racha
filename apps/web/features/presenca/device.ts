@@ -1,5 +1,5 @@
-import type { AttendanceInput, Racha } from "@racha/contracts";
-import { firstName, placeInLine } from "@racha/core";
+import type { AttendanceInput, AttendanceReceipt, Racha } from "@racha/contracts";
+import { firstName } from "@racha/core";
 import { savedCustomer } from "@/features/reserva/device";
 
 /*
@@ -11,14 +11,19 @@ import { savedCustomer } from "@/features/reserva/device";
 
 export type Reply = Pick<AttendanceInput, "name" | "going"> & { goalkeeper: boolean };
 
+interface SavedAnswer extends Reply {
+  /** O da resposta, que a lista também mostra. */
+  id: string;
+}
+
 /** A resposta que está na lista. */
-export interface Answer extends Reply {
+export interface Answer extends SavedAnswer {
   /** Posição na fila, a partir de zero, ou nulo para quem não vai. */
   place: number | null;
 }
 
 interface SavedList {
-  answer?: Answer;
+  answer?: SavedAnswer;
   /** Enviada, sem saber se chegou. */
   pending?: Reply;
   /** Fim do jogo. Depois dele, a lista é apagada daqui. */
@@ -105,33 +110,22 @@ export function dropReply({ token, endsAt }: Racha): void {
 }
 
 /** A resposta chegou, e esta é a lista já com ela. */
-export function finishReply(racha: Racha): void {
+export function finishReply({ attendanceId, racha }: AttendanceReceipt): void {
   const { token, endsAt } = racha;
   const saved = read();
-  const { pending, answer } = saved?.lists[token] ?? {};
-  if (saved && pending) {
-    const place = findPlace(racha, { place: null, ...answer, ...pending });
-    writeList(saved, token, { answer: { ...pending, place }, endsAt });
-  }
+  const pending = saved?.lists[token]?.pending;
+  if (saved && pending) writeList(saved, token, { answer: { ...pending, id: attendanceId }, endsAt });
 }
 
-/** A resposta desta pessoa, com a posição de agora. Nulo se não há, ou se saiu da lista. */
-export function currentAnswer(racha: Racha): Answer | null {
-  const answer = read()?.lists[racha.token]?.answer;
+/**
+ * A resposta desta pessoa, como está na lista: o nome gravado pode não ser igual ao digitado.
+ * `"removed"` se ela confirmou e quem organiza tirou.
+ */
+export function currentAnswer({ token, confirmed, waitlist }: Racha): Answer | "removed" | null {
+  const answer = read()?.lists[token]?.answer;
   if (!answer) return null;
-  const place = findPlace(racha, answer);
-  return answer.going && place === null ? null : { ...answer, place };
+  if (!answer.going) return { ...answer, place: null };
+  const line = [...confirmed, ...waitlist];
+  const place = line.findIndex(({ id }) => id === answer.id);
+  return place < 0 ? "removed" : { ...answer, ...line[place], place };
 }
-
-/** Guarda a posição de agora: a próxima procura parte dela. */
-export function savePlace(racha: Racha): void {
-  const saved = read();
-  const list = saved?.lists[racha.token];
-  const answer = currentAnswer(racha);
-  if (saved && list?.answer && answer && list.answer.place !== answer.place) {
-    writeList(saved, racha.token, { ...list, answer });
-  }
-}
-
-const findPlace = ({ confirmed, waitlist }: Racha, { going, name, place }: Answer) =>
-  going ? placeInLine([...confirmed, ...waitlist], name, place ?? undefined) : null;

@@ -1,16 +1,14 @@
 import type { BookingByLink } from "@racha/contracts";
 import { cn } from "cn";
 import { MessageCircle } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import { NativeSelect } from "@/components/ui/native-select";
 import { api, isApiError, messageOf } from "@/lib/api";
+import { MaxPlayersSelect } from "./max-players";
 import { inviteUrl } from "./messages";
-
-/** Limites do contrato (`rachaInput`). */
-const [MIN_PLAYERS, MAX_PLAYERS] = [2, 60];
+import { rememberList } from "./organizer";
 
 /** Dois times de sete, o jogo de society. */
 const DEFAULT_PLAYERS = 14;
@@ -52,13 +50,16 @@ export function Invite({
   onFailed: () => void;
 }) {
   const { rachaToken } = booking;
+  useEffect(() => {
+    if (rachaToken) rememberList(rachaToken, booking);
+  }, [rachaToken, booking]);
   return (
     <section className="grid gap-4 border-t pt-5">
       <div className="leading-snug">
         <h2 className="font-semibold">{rachaToken ? "Lista de presença" : "Chame o pessoal"}</h2>
         <p className="mt-1 text-muted-foreground">
           {rachaToken
-            ? "Mande no grupo para cada um dizer se vai. Quem abre vê o jogo e os nomes, e não mexe na sua reserva."
+            ? "Mande no grupo para cada um dizer se vai. Quem abre vê o jogo e os nomes, e não mexe na sua reserva. Para tirar nomes ou mudar as vagas, abra a lista neste aparelho."
             : "Crie uma lista de presença e mande no grupo. Cada um diz se vai, sem criar conta."}
         </p>
       </div>
@@ -121,21 +122,15 @@ function CreateList({ booking, isMain, onCreated, onFailed }: Parameters<typeof 
     <>
       <Field>
         <FieldLabel htmlFor="max-players">Quantos jogam</FieldLabel>
-        <NativeSelect
+        <MaxPlayersSelect
           id="max-players"
-          value={maxPlayers}
-          onChange={(event) => setMaxPlayers(Number(event.target.value))}
           aria-describedby="max-players-help"
-        >
-          {Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, index) => (
-            <option key={index} value={index + MIN_PLAYERS}>
-              {index + MIN_PLAYERS} jogadores
-            </option>
-          ))}
-        </NativeSelect>
+          value={maxPlayers}
+          onChange={setMaxPlayers}
+        />
         <FieldDescription id="max-players-help">
-          Depois desse número, quem confirmar entra na fila de espera. Não dá para mudar depois de
-          criar.
+          Depois desse número, quem confirmar entra na fila de espera. Você pode mudar quando
+          quiser.
         </FieldDescription>
       </Field>
       {failure && <Alert variant="destructive">{failure}</Alert>}

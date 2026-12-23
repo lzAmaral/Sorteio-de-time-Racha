@@ -3,9 +3,9 @@
 import type { Racha } from "@racha/contracts";
 import { addDays, formatDate, formatTimeRange, utcToLocal } from "@racha/core";
 import { cn } from "cn";
-import { Ban, Flag, Hand } from "lucide-react";
+import { Ban, Flag, Hand, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useReducer, useState, useTransition } from "react";
+import { useEffect, useReducer, useRef, useState, useTransition } from "react";
 import useSWR from "swr";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -16,8 +16,10 @@ import { BookingFacts } from "@/features/reserva/booking-facts";
 import { LoadProblem, Problem } from "@/features/reserva/problem";
 import { api, isApiError } from "@/lib/api";
 import { SITE_NAME } from "@/lib/site";
-import { currentAnswer, savePlace } from "./device";
+import { currentAnswer } from "./device";
 import { leaveDrawList } from "./draw-list";
+import { Editor } from "./editor";
+import { bookingTokenOf } from "./organizer";
 import { Reply } from "./reply";
 
 /** De quanto em quanto tempo buscar as respostas dos outros, com a tela aberta. */
@@ -80,9 +82,11 @@ function RachaView({
   const isOver = useHasPassed(endsAt);
   const isOpen = !cancelled && !isOver;
   // Fica no aparelho, e não na lista: a mesma lista pode chegar de novo com a resposta dada.
-  const answer = currentAnswer(racha);
+  const saved = currentAnswer(racha);
+  const answer = saved === "removed" ? null : saved;
   const [, readAnswer] = useReducer((count: number) => count + 1, 0);
-  useEffect(() => savePlace(racha), [racha]);
+  const [bookingToken] = useState(() => bookingTokenOf(racha.token));
+  const [mode, setMode] = useState<"opened" | "editing" | "edited">("opened");
 
   const { date } = utcToLocal(startsAt);
   useEffect(() => {
@@ -99,8 +103,23 @@ function RachaView({
       <main className="grid flex-1 grid-cols-1 content-start gap-6 pt-5 pb-10">
         <Closed racha={racha} />
         {facts}
-        <Lineup racha={racha} place={answer?.place ?? null} isOpen={false} />
+        <Lineup racha={racha} ownId={answer?.id} isOpen={false} />
       </main>
+    );
+  }
+  if (bookingToken && mode === "editing") {
+    return (
+      <Editor
+        racha={racha}
+        bookingToken={bookingToken}
+        ownId={answer?.id}
+        onSaved={(racha) => {
+          onChange(racha);
+          setMode("edited");
+        }}
+        onBack={() => setMode("edited")}
+        onReload={onReload}
+      />
     );
   }
   return (
@@ -114,6 +133,7 @@ function RachaView({
         <Reply
           racha={racha}
           answer={answer}
+          wasRemoved={saved === "removed"}
           onChange={(racha) => {
             onChange(racha);
             readAnswer();
@@ -124,7 +144,13 @@ function RachaView({
       {isStale && (
         <Alert>Não deu para atualizar agora. A lista abaixo pode ter mudado.</Alert>
       )}
-      <Lineup racha={racha} place={answer?.place ?? null} isOpen />
+      <Lineup
+        racha={racha}
+        ownId={answer?.id}
+        isOpen
+        hasFocus={mode === "edited"}
+        onEdit={bookingToken ? () => setMode("editing") : undefined}
+      />
       <Draw racha={racha} />
       <section className="grid grid-cols-1 gap-3 border-t pt-5 leading-snug">
         <div>
@@ -213,22 +239,43 @@ function Count({ racha: { confirmed, maxPlayers } }: { racha: Racha }) {
 
 /** Quem vai e quem espera, na ordem em que cada um confirmou. */
 function Lineup({
-  racha: { confirmed, waitlist, declinedCount, maxPlayers },
-  place,
+  racha: { confirmed, waitlist, declinedCount },
+  ownId,
   isOpen,
+  hasFocus = false,
+  onEdit,
 }: {
   racha: Racha;
-  /** Onde está quem abriu a página. */
-  place: number | null;
+  /** A resposta de quem abriu a página. */
+  ownId?: string;
   /** Se ainda dá para responder. */
   isOpen: boolean;
+  /** Na volta da edição, a tela abre aqui, onde a pessoa estava. */
+  hasFocus?: boolean;
+  /** Só para quem organiza. */
+  onEdit?: () => void;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!hasFocus) return;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: "center" });
+  }, [hasFocus]);
   return (
     <section aria-label="Lista de presença" className="grid grid-cols-1 gap-5 border-t pt-5">
       <div>
-        <h2 className="font-semibold">{isOpen ? "Quem vai" : "Quem confirmou"}</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 ref={heading} tabIndex={-1} className="font-semibold outline-none">
+            {isOpen ? "Quem vai" : "Quem confirmou"}
+          </h2>
+          {onEdit && (
+            <Button variant="outline" onClick={onEdit}>
+              <Pencil /> Editar a lista
+            </Button>
+          )}
+        </div>
         {confirmed.length > 0 ? (
-          <Names players={confirmed} own={place} />
+          <Names players={confirmed} ownId={ownId} />
         ) : (
           <p className="mt-1 text-muted-foreground">
             {isOpen ? "Ninguém confirmou ainda." : "Ninguém confirmou."}
@@ -243,7 +290,7 @@ function Lineup({
               Quando alguém sai, entra o primeiro da fila.
             </p>
           )}
-          <Names players={waitlist} own={place === null ? null : place - maxPlayers} />
+          <Names players={waitlist} ownId={ownId} />
         </div>
       )}
       {isOpen && declinedCount > 0 && (
@@ -255,17 +302,17 @@ function Lineup({
   );
 }
 
-function Names({ players, own }: { players: Racha["confirmed"]; own: number | null }) {
+function Names({ players, ownId }: { players: Racha["confirmed"]; ownId?: string }) {
   return (
     <ol className="mt-1 divide-y">
-      {players.map(({ name, goalkeeper }, index) => (
-        <li key={index} className="flex min-h-11 items-center gap-3 py-1.5 leading-snug">
+      {players.map(({ id, name, goalkeeper }, index) => (
+        <li key={id} className="flex min-h-11 items-center gap-3 py-1.5 leading-snug">
           <span className="w-5 shrink-0 text-right text-muted-foreground tabular-nums">
             {index + 1}
           </span>
-          <span className={`min-w-0 flex-1 wrap-anywhere ${index === own ? "font-semibold" : ""}`}>
+          <span className={`min-w-0 flex-1 wrap-anywhere ${id === ownId ? "font-semibold" : ""}`}>
             {name}
-            {index === own && <span className="font-normal text-muted-foreground"> (você)</span>}
+            {id === ownId && <span className="font-normal text-muted-foreground"> (você)</span>}
           </span>
           {goalkeeper && (
             <Badge variant="outline">

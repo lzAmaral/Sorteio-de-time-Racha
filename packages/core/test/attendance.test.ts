@@ -3,7 +3,6 @@ import {
   drawTeams,
   formatWhatsApp,
   isSameName,
-  placeInLine,
   playersFromAttendance,
   seededRng,
   splitReserves,
@@ -62,33 +61,6 @@ describe("playersFromAttendance", () => {
 
   it("lista vazia não tem jogador", () => {
     expect(playersFromAttendance({ confirmed: [], waitlist: [] })).toEqual([]);
-  });
-});
-
-describe("placeInLine", () => {
-  it("acha a pessoa pelo nome", () => {
-    expect(placeInLine(attendees("Ana", "Beto"), "Beto")).toBe(1);
-  });
-
-  it("é nulo para quem não está na fila", () => {
-    expect(placeInLine(attendees("Ana"), "Beto")).toBeNull();
-    expect(placeInLine([], "Beto")).toBeNull();
-  });
-
-  it("quem acabou de entrar é o último com o nome", () => {
-    expect(placeInLine(attendees("João", "Ana", "João"), "João")).toBe(2);
-  });
-
-  it("não confunde com outro João que entrou depois", () => {
-    expect(placeInLine(attendees("João", "Ana", "João"), "João", 0)).toBe(0);
-  });
-
-  it("continua certo quando alguém da frente sai", () => {
-    // Era ["Ana", "João", "Beto", "João"], e a pessoa era a última. Saiu a Ana.
-    const line = attendees("João", "Beto", "João");
-    expect(placeInLine(line, "João", 3)).toBe(2);
-    // Era a segunda. Saiu a Ana, e o João do fim continua sendo outro.
-    expect(placeInLine(line, "João", 1)).toBe(0);
   });
 });
 

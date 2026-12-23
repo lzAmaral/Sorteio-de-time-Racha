@@ -23,11 +23,14 @@ import type { Answer } from "./device";
 export function Reply({
   racha,
   answer,
+  wasRemoved,
   onChange,
   onReload,
 }: {
   racha: Racha;
   answer: Answer | null;
+  /** Confirmou, e quem organiza tirou. */
+  wasRemoved: boolean;
   onChange: (racha: Racha) => void;
   /** A situação do jogo pode ter mudado: a tela confere. */
   onReload: () => void;
@@ -50,6 +53,7 @@ export function Reply({
     <ReplyForm
       racha={racha}
       answer={answer}
+      wasRemoved={wasRemoved}
       onReplied={(racha) => {
         onChange(racha);
         setReplied(true);
@@ -127,6 +131,7 @@ function AnswerCard({
 function ReplyForm({
   racha,
   answer,
+  wasRemoved,
   onReplied,
   onBack,
   onReload,
@@ -134,6 +139,7 @@ function ReplyForm({
   racha: Racha;
   /** O que a pessoa já respondeu, quando está trocando. */
   answer: Answer | null;
+  wasRemoved: boolean;
   onReplied: (racha: Racha) => void;
   onBack: () => void;
   onReload: () => void;
@@ -168,7 +174,7 @@ function ReplyForm({
     const pending = pendingReply(racha.token);
     const isRetry = !!pending && isSameName(pending.name, name);
     const namesake = [...racha.confirmed, ...racha.waitlist].find(
-      (other, index) => index !== answer?.place && isSameName(other.name, name),
+      (other) => other.id !== answer?.id && isSameName(other.name, name),
     );
     if (namesake && !isRetry) {
       return refuseName(
@@ -181,12 +187,12 @@ function ReplyForm({
     setNameProblem(undefined);
     setFailure(undefined);
     try {
-      const updated = await api("PUT /api/public/rachas/:token/attendance", {
+      const receipt = await api("PUT /api/public/rachas/:token/attendance", {
         params: { token: racha.token },
         body: startReply(racha, { name, goalkeeper: player.goalkeeper, going }),
       });
-      finishReply(updated);
-      onReplied(updated);
+      finishReply(receipt);
+      onReplied(receipt.racha);
     } catch (error) {
       isSending.current = false;
       setSending(null);
@@ -224,6 +230,9 @@ function ReplyForm({
       )}
       {unsent && !failure && (
         <Alert>Sua última resposta pode não ter chegado. Mande de novo: ela não sai repetida.</Alert>
+      )}
+      {wasRemoved && !unsent && !failure && (
+        <Alert>Quem organiza tirou seu nome da lista. Se você ainda vai, confirme de novo.</Alert>
       )}
       <Field data-invalid={!!nameProblem}>
         <FieldLabel htmlFor="name">Seu nome</FieldLabel>

@@ -128,7 +128,7 @@ O Pix do **aluguel** pertence a `bookings` e usa a chave da quadra. O Pix da
 | `PATCH /api/bookings/:id` | dono da quadra | `bookings` |
 | `POST /api/arenas/:id/recurring-bookings` | dono da quadra | `bookings` |
 | `DELETE /api/recurring-bookings/:id` | dono da quadra | `bookings` |
-| `POST /api/public/bookings/:token/racha` | quem reservou | `rachas` |
+| `POST, PATCH /api/public/bookings/:token/racha` | quem reservou | `rachas` |
 | `GET /api/public/rachas/:token` | quem tem o link | `rachas` |
 | `PUT /api/public/rachas/:token/attendance` | quem tem o link + aparelho | `rachas` |
 | `POST /api/billing/purchases` | dono da quadra | `billing` |

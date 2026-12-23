@@ -1,12 +1,14 @@
-import type { Racha } from "@racha/contracts";
+import type { Racha, rachaPatch } from "@racha/contracts";
 import { occupiesCourt } from "@racha/core";
 import { newId } from "@racha/db";
 import type { Db } from "@racha/db";
-import { rachas } from "@racha/db/rachas";
-import { eq } from "drizzle-orm";
+import { attendances, rachas } from "@racha/db/rachas";
+import { and, eq, ne, sql } from "drizzle-orm";
+import type * as z from "zod";
 import { ApiError } from "../../errors";
 import { findBookingPlace } from "../arenas";
 import type { BookedGame } from "../bookings";
+import { listAttendances } from "./attendance";
 import type { Attendance } from "./attendance";
 
 type List = typeof rachas.$inferSelect;
@@ -55,6 +57,43 @@ export async function ensureList(
   return list!;
 }
 
+/**
+ * O que quem reservou muda na lista, em uma transação. ID que não é desta lista não apaga nada
+ * nem dá erro: repetir funciona, e ninguém descobre o que existe em outra.
+ */
+export async function changeList(
+  db: Db,
+  game: BookedGame,
+  { maxPlayers, removeIds = [] }: z.output<typeof rachaPatch>,
+  now: number,
+): Promise<{ list: List; answers: Attendance[] }> {
+  const existing = await byBooking(db, game.id).get();
+  if (!existing) throw new ApiError("not_found");
+  requireOpen(game, now);
+  const [, , [list], answers] = await db.batch([
+    db
+      .update(rachas)
+      .set({ maxPlayers, updatedAt: now })
+      // Sem limite no pedido, ou com o que já vale, não grava.
+      .where(
+        and(
+          eq(rachas.id, existing.id),
+          ne(rachas.maxPlayers, maxPlayers ?? rachas.maxPlayers),
+        ),
+      ),
+    db.delete(attendances).where(
+      and(
+        eq(attendances.rachaId, existing.id),
+        // Em JSON porque o D1 aceita até 100 parâmetros por consulta.
+        sql`${attendances.id} in (select value from json_each(${JSON.stringify(removeIds)}))`,
+      ),
+    ),
+    byBooking(db, game.id),
+    listAttendances(db, existing.id),
+  ]);
+  return { list: list!, answers };
+}
+
 /** Só há o que combinar enquanto a reserva vale e o jogo não acabou. */
 export function requireOpen(game: BookedGame, now: number): void {
   if (!occupiesCourt(game.status)) {
@@ -71,13 +110,13 @@ export async function showList(
   db: Db,
   { token, maxPlayers }: List,
   { arenaId, courtId, status, startsAt, endsAt }: BookedGame,
-  attendances: readonly Attendance[],
+  answers: readonly Attendance[],
 ): Promise<Racha> {
   const place = await findBookingPlace(db, arenaId, courtId);
   if (!place) throw new ApiError("not_found");
-  const going = attendances
-    .filter((attendance) => attendance.going)
-    .map(({ name, goalkeeper }) => ({ name, goalkeeper }));
+  const going = answers
+    .filter((answer) => answer.going)
+    .map(({ id, name, goalkeeper }) => ({ id, name, goalkeeper }));
   return {
     token,
     arena: { slug: place.slug, name: place.name },
@@ -89,7 +128,7 @@ export async function showList(
     // A reserva não é gravada: quando alguém desiste, o primeiro dela já aparece dentro.
     confirmed: going.slice(0, maxPlayers),
     waitlist: going.slice(maxPlayers),
-    declinedCount: attendances.length - going.length,
+    declinedCount: answers.length - going.length,
   };
 }
 

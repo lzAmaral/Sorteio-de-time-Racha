@@ -151,6 +151,7 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 **Pastas:** `apps/api/src/modules/rachas/`, `apps/web/features/presenca/`, `apps/web/app/r/`, `apps/web/components/sorteio-flow.tsx`
 - [x] Quem reservou cria a lista com um toque e manda o link no grupo
 - [x] Jogador confirma sem conta; acima do limite vira reserva, na ordem de confirmação
+- [x] Quem reservou tira nomes e muda o número de vagas, sem o grupo receber o link da reserva
 - [x] Confirmados entram direto no sorteio, que segue funcionando sozinho e offline
 - [x] Link leva à página da quadra para a próxima reserva
 

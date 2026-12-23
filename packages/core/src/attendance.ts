@@ -34,24 +34,6 @@ export function playersFromAttendance(
   }));
 }
 
-/**
- * Posição de uma pessoa na fila, a partir de zero, ou nulo se o nome não está nela.
- *
- * A lista não diz quem é quem, e pode ter dois "João". `last` é a posição que a pessoa tinha
- * da última vez: a fila só anda para a frente, então ela é o último João até ali. Só engana se,
- * entre duas visitas, o outro João sair e voltar para trás dela.
- */
-export function placeInLine(
-  line: readonly Attendee[],
-  name: string,
-  last: number = Infinity,
-): number | null {
-  for (let place = Math.min(last, line.length - 1); place >= 0; place--) {
-    if (line[place]!.name === name) return place;
-  }
-  return null;
-}
-
 /** Se dois nomes são iguais para quem lê: "joao", "João" e " JOÃO ". */
 export const isSameName = (a: string, b: string): boolean => plain(a) === plain(b);
 

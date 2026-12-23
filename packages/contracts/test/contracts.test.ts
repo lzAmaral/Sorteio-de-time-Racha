@@ -48,6 +48,7 @@ it("cobre a tabela de rotas da arquitetura", () => {
       "POST /api/arenas/:id/recurring-bookings",
       "DELETE /api/recurring-bookings/:id",
       "POST /api/public/bookings/:token/racha",
+      "PATCH /api/public/bookings/:token/racha",
       "GET /api/public/rachas/:token",
       "PUT /api/public/rachas/:token/attendance",
       "POST /api/billing/purchases",

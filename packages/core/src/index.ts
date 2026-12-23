@@ -7,7 +7,7 @@ export type {
   Vest,
 } from "./types";
 export { parseList } from "./parser";
-export { isSameName, placeInLine, playersFromAttendance } from "./attendance";
+export { isSameName, playersFromAttendance } from "./attendance";
 export type { AttendanceList, Attendee } from "./attendance";
 export { buildPixCode, checkPixKey, isPixCodeIntact, PixError } from "./pix";
 export type { PixCodeInput, PixErrorCode, PixKeyCheck, PixKeyType } from "./pix";

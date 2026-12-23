@@ -124,6 +124,7 @@ const INPUT: Record<string, () => { query?: string; body?: object }> = {
     },
   }),
   "POST /api/public/bookings/:token/racha": () => ({ body: { maxPlayers: 14 } }),
+  "PATCH /api/public/bookings/:token/racha": () => ({ body: { maxPlayers: 12 } }),
   "PUT /api/public/rachas/:token/attendance": () => ({
     body: { deviceId: crypto.randomUUID(), name: "Zé", going: true },
   }),
