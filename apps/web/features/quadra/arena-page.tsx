@@ -1,7 +1,7 @@
 import type { Availability, PublicArena } from "@racha/contracts";
 import { addDays, formatCents, formatDate, formatTime, utcToLocal } from "@racha/core";
 import { MapPin } from "lucide-react";
-import { useId } from "react";
+import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { Option, OptionGroup } from "@/components/ui/option";
 
 /*
@@ -33,6 +33,7 @@ export function ArenaPage({
   onChange,
   starts,
   emptyMessage = "Nenhum horário livre neste dia.",
+  notice,
 }: {
   arena: Pick<PublicArena, "name" | "city" | "address" | "cancellationPolicy" | "courts">;
   /** Data de hoje no relógio da quadra. */
@@ -42,31 +43,26 @@ export function ArenaPage({
   onChange: (change: Partial<BookingChoice>) => void;
   /** Inícios livres da quadra, no dia e na duração escolhidos. Nulo enquanto carrega. */
   starts: readonly Start[] | null;
-  emptyMessage?: string;
+  /** O que aparece no lugar dos horários quando não há nenhum. */
+  emptyMessage?: React.ReactNode;
+  /** Aviso sobre os horários, logo acima deles. */
+  notice?: React.ReactNode;
 }) {
   const id = useId();
+  const dayStrip = useChosenInView(choice.date);
+  const times = useSteadyHeight(starts === null);
   return (
     <div className="grid gap-6">
-      <header>
-        <h1 className="text-2xl leading-tight font-semibold tracking-tight break-words">
-          {arena.name}
-        </h1>
-        <p className="mt-1.5 flex gap-1.5 text-muted-foreground">
-          <MapPin aria-hidden="true" className="mt-1 size-4 shrink-0" />
-          <span className="min-w-0 break-words">
-            {[arena.address, arena.city].filter(Boolean).join(", ")}
-          </span>
-        </p>
-      </header>
+      <ArenaHeader arena={arena} />
 
-      <OptionGroup legend="Dia" scroll>
+      <OptionGroup ref={dayStrip} legend="Dia" scroll>
         {days.map((date) => (
           <Option
             key={date}
             name={`${id}-dia`}
             checked={date === choice.date}
             onChange={() => onChange({ date })}
-            description={date.slice(8) + "/" + date.slice(5, 7)}
+            description={dayAndMonth(date < today ? today : date)}
           >
             {dayName(date, today)}
           </Option>
@@ -102,15 +98,17 @@ export function ArenaPage({
         ))}
       </OptionGroup>
 
-      <OptionGroup legend="Horário" aria-busy={starts === null}>
+      {notice}
+
+      <OptionGroup ref={times} legend="Horário" aria-busy={starts === null}>
         {starts === null &&
           Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="h-13 basis-[calc((100%-1rem)/3)] animate-pulse rounded-lg bg-muted" />
           ))}
         {starts?.length === 0 && (
-          <p className="w-full rounded-lg bg-muted px-3 py-4 text-center text-muted-foreground">
+          <div className="w-full rounded-lg bg-muted px-3 py-4 text-center text-muted-foreground">
             {emptyMessage}
-          </p>
+          </div>
         )}
         {starts &&
           periodsOf(starts, choice.date).map(({ name, starts }) => (
@@ -144,6 +142,55 @@ export function ArenaPage({
       </section>
     </div>
   );
+}
+
+/** Nome e endereço da quadra. */
+export function ArenaHeader({ arena }: { arena: Pick<PublicArena, "name" | "city" | "address"> }) {
+  return (
+    <header>
+      <h1 className="text-2xl leading-tight font-semibold tracking-tight break-words">
+        {arena.name}
+      </h1>
+      <p className="mt-1.5 flex gap-1.5 text-muted-foreground">
+        <MapPin aria-hidden="true" className="mt-1 size-4 shrink-0" />
+        <span className="min-w-0 break-words">
+          {[arena.address, arena.city].filter(Boolean).join(", ")}
+        </span>
+      </p>
+    </header>
+  );
+}
+
+/** Desliza a fileira de dias até o escolhido, que pode ter mudado sem toque nela. */
+function useChosenInView(date: string) {
+  const group = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    const chosen = group.current?.querySelector("input:checked")?.parentElement;
+    const strip = chosen?.parentElement;
+    if (!strip) return;
+    // `scrollIntoView` também rolaria a página, se a fileira já tivesse saído da tela.
+    const [option, visible] = [chosen.getBoundingClientRect(), strip.getBoundingClientRect()];
+    if (option.left < visible.left || option.right > visible.right) {
+      strip.scrollLeft += option.left - visible.left - 16;
+    }
+  }, [date]);
+  return group;
+}
+
+/** Enquanto os horários carregam, a lista guarda a altura que tinha, e a tela não pula. */
+function useSteadyHeight(isLoading: boolean) {
+  const group = useRef<HTMLFieldSetElement>(null);
+  const height = useRef(0);
+  useLayoutEffect(() => {
+    const element = group.current!;
+    if (!isLoading) {
+      height.current = element.offsetHeight;
+      return;
+    }
+    element.style.minHeight = `${height.current}px`;
+    return () => void (element.style.minHeight = "");
+  });
+  return group;
 }
 
 /** Valor e horário escolhidos, para a barra de baixo. */
@@ -187,7 +234,11 @@ function periodsOf(starts: readonly Start[], date: string) {
   ].filter((period) => period.starts.length > 0);
 }
 
+const dayAndMonth = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`;
+
+/** Ontem só aparece depois da meia-noite: é a noite que ainda está em curso. */
 function dayName(date: string, today: string): string {
+  if (date < today) return "madrugada";
   if (date === today) return "hoje";
   if (date === addDays(today, 1)) return "amanhã";
   return formatDate(date).split(",")[0]!;

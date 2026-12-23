@@ -1,5 +1,8 @@
 import * as contracts from "@racha/contracts";
 import type { Endpoint, ErrorResponse } from "@racha/contracts";
+import { createDb } from "@racha/db";
+import { arenas } from "@racha/db/schema";
+import { eq } from "drizzle-orm";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { experimental_readRawConfig } from "wrangler";
@@ -8,6 +11,7 @@ import { ROUTES } from "../src/app";
 import type { Bindings, RateLimitName } from "../src/env";
 import { limitOf, networkOf } from "../src/middleware/rate-limit";
 import { LOGIN_ENV, PUBLIC_URL } from "./support/login";
+import { seedArena } from "./support/seed";
 import { startWorker } from "./support/worker";
 import type { TestWorker } from "./support/worker";
 
@@ -211,5 +215,20 @@ describe("no Worker de verdade", () => {
     // 30 pessoas no Wi-Fi da quadra, cada uma olhando 10 dias ou durações, e 5 pedindo.
     expect(blocked(await times(300, "RATE_LIMIT_READ", "203.0.113.20"))).toBe(0);
     expect(blocked(await times(5, "RATE_LIMIT_BOOKING", "203.0.113.20"))).toBe(0);
+  }, 40_000);
+
+  it("a página da quadra conta como leitura: passou do limite, abre sem o nome", async () => {
+    const db = createDb(server.env.DB);
+    const { arenaId } = await seedArena(db);
+    await db.update(arenas).set({ publishedAt: Date.now() }).where(eq(arenas.id, arenaId));
+    const open = async (ip: string) => {
+      const response = await server.fetch(`/q/arena-${arenaId}`, { headers: { "CF-Connecting-IP": ip } });
+      return { status: response.status, hasName: (await response.text()).includes("Arena Teste") };
+    };
+    await nextWindow();
+    expect(await open(IP)).toEqual({ status: 200, hasName: true });
+    await times(CONFIGURED.RATE_LIMIT_READ - 1, "RATE_LIMIT_READ", IP);
+    expect(await open(IP)).toEqual({ status: 200, hasName: false });
+    expect(await open("203.0.113.8")).toEqual({ status: 200, hasName: true });
   }, 40_000);
 });

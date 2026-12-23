@@ -278,7 +278,7 @@ describe("validação", () => {
     expect(status).toBe(400);
     expect(body.error).toEqual({
       code: "invalid_input",
-      message: "customerPhone: Telefone inválido: informe DDD e número",
+      message: "customerPhone: Faltam números. Exemplo: (81) 99876-5432",
     });
   });
 

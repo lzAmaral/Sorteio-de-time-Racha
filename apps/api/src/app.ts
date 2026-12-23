@@ -2,6 +2,7 @@ import { getHealth } from "@racha/contracts";
 import { createDb } from "@racha/db";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { arenaPage } from "./arena-page";
 import type { AppEnv } from "./env";
 import { ApiError, errorJson, logFailure } from "./errors";
 import type { CurrentAccount } from "./middleware/auth";
@@ -18,12 +19,13 @@ import type { Route } from "./route";
 import { API_CSP, FALLBACK_CSP, SECURITY_HEADERS } from "./security-headers";
 
 /**
- * Páginas com parte dinâmica na URL (`/q/:slug`, `/r/:token`, `/reserva/:token`).
- * O export estático gera um HTML só para cada uma; o navegador lê o resto da URL.
+ * Páginas com parte dinâmica na URL (`/r/:token`, `/reserva/:token`). O export estático gera
+ * um HTML só para cada uma; o navegador lê o resto da URL. `/q/:slug` é igual, mas ganha o
+ * nome da quadra no caminho (`arenaPage`).
  * Página nova aqui também entra em `run_worker_first` (wrangler.jsonc) e em
  * `NEVER_INTERCEPT` (apps/web/public/sw.js).
  */
-const DYNAMIC_PAGES = ["/q", "/r", "/reserva"];
+const DYNAMIC_PAGES = ["/r", "/reserva"];
 
 /** O maior corpo legítimo (tabela de preços cheia) tem menos de 5 KB. */
 const MAX_BODY_BYTES = 64 * 1024;
@@ -86,6 +88,7 @@ export function createApp({
       : c.json({ status: "ok" }),
   );
 
+  app.get("/q/:slug", arenaPage);
   for (const page of DYNAMIC_PAGES) {
     app.get(`${page}/:id`, (c) =>
       c.env.ASSETS.fetch(new Request(new URL(page, c.req.url), c.req.raw)),

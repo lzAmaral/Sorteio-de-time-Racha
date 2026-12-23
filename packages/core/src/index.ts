@@ -17,6 +17,8 @@ export type { SwapCheck, SwapErrorCode } from "./swap";
 export { splitReserves } from "./reserves";
 export type { ReserveSplit } from "./reserves";
 export { seededRng, shuffle } from "./random";
+export { checkPhone, whatsAppChatUrl } from "./phone";
+export type { PhoneCheck } from "./phone";
 export { slugFromName } from "./slug";
 export {
   addDays,
@@ -37,6 +39,7 @@ export {
   firstName,
   formatDate,
   formatDay,
+  formatLongDate,
   formatTime,
   formatTimeRange,
   formatWeekdays,
@@ -62,7 +65,6 @@ export {
   weekdayOf,
   weeklyOccurrences,
   weeklyPrices,
-  whatsAppChatUrl,
 } from "./schedule";
 export type {
   AvailabilityContext,

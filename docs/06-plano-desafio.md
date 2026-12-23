@@ -93,20 +93,20 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 
 ### T06 — Reserva pelo celular, sem conta (versão mínima da #21)
 **Pastas:** `apps/api/src/modules/bookings/public/`, `apps/web/features/reserva/`, `apps/web/app/{q,reserva}/`
-- [ ] Do link ao pedido de reserva em menos de 1 minuto
-- [ ] Mostra preço, regras de cancelamento e valor total antes de confirmar
+- [x] Do link ao pedido de reserva em menos de 1 minuto
+- [x] Mostra preço, regras de cancelamento e valor total antes de confirmar
 - [x] Dois pedidos simultâneos para o mesmo horário: um entra, o outro recebe `409` (teste)
-- [ ] Pedido segura o horário, mostra o prazo ao cliente e, se não confirmado, expira e libera
-- [ ] Até 145 KB de JavaScript inicial; folha inferior e QR sob demanda
-- [ ] Cliente vê o Pix da quadra, avisa pelo WhatsApp e acompanha a reserva por link próprio
-- [ ] Tela diz que a reserva só vale após a confirmação da quadra
+- [x] Pedido segura o horário, mostra o prazo ao cliente e, se não confirmado, expira e libera
+- [x] Até 145 KB de JavaScript inicial; folha inferior e QR sob demanda
+- [x] Cliente vê o Pix da quadra, avisa pelo WhatsApp e acompanha a reserva por link próprio
+- [x] Tela diz que a reserva só vale após a confirmação da quadra
 - [x] Página pública não revela quem reservou (teste sobre o JSON)
 
 ### T07 — Agenda do dono (versão mínima da #15)
 **Pastas:** `apps/api/src/modules/bookings/owner/`, `apps/web/features/agenda/`
 - [x] Dia e semana legíveis no celular; pedidos pendentes em destaque
 - [x] Confirmar, recusar, cancelar e marcar como pago com um toque; recusar e cancelar têm desfazer
-- [ ] Pedido chega ao dono pelo WhatsApp, com mensagem pronta enviada pelo cliente; notificação do navegador é extra
+- [x] Pedido chega ao dono pelo WhatsApp, com mensagem pronta enviada pelo cliente; notificação do navegador é extra
 - [x] Aviso para conferir o Pix no extrato, não no comprovante
 - [x] Botão "copiar horários livres de hoje" para mandar no WhatsApp
 - [x] Reserva feita por telefone entra à mão e bloqueia o horário

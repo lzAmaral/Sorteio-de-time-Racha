@@ -1,6 +1,6 @@
 import { createPurchase, requestBooking, sendEvent } from "@racha/contracts";
 import type { Endpoint } from "@racha/contracts";
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import type { AppEnv, RateLimitName } from "../env";
 import { ApiError } from "../errors";
 
@@ -36,12 +36,17 @@ export function limitOf(endpoint: Endpoint): RateLimitName | null {
 /** Vem antes de tudo na rota: quem passou do limite não chega ao banco. */
 export function rateLimit(name: RateLimitName | null): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    const ip = c.req.header("CF-Connecting-IP");
-    if (name && ip && !(await isAllowed(c.env[name], networkOf(ip)))) {
+    if (name && !(await isWithinLimit(c, name))) {
       throw new ApiError("rate_limited", MESSAGES[name], PERIOD_SECONDS);
     }
     await next();
   };
+}
+
+/** Conta esta requisição e diz se o aparelho ainda está dentro do limite. */
+export async function isWithinLimit(c: Context<AppEnv>, name: RateLimitName): Promise<boolean> {
+  const ip = c.req.header("CF-Connecting-IP");
+  return !ip || isAllowed(c.env[name], networkOf(ip));
 }
 
 const MESSAGES: Partial<Record<RateLimitName, string>> = {
