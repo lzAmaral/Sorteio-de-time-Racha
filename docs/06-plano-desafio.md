@@ -142,7 +142,7 @@ outra, pare e registre no PR. Aceite comum: `npm run typecheck`, `npm test` e
 ### T11 — Pronto para vender (nova)
 **Pastas:** `docs/operacao.md`, `apps/api/src/middleware/`, `apps/web/e2e/`
 - [x] Limite de pedidos por aparelho e telefone, para ninguém travar a agenda (antes da primeira quadra real)
-- [ ] Backup do D1 fora da Cloudflare, com restauração ensaiada
+- [ ] Backup do D1 fora da Cloudflare, com restauração ensaiada (comando e ensaio prontos em `docs/operacao.md`; falta a primeira cópia de produção)
 - [ ] Alerta no celular quando `/api/health` cair ou webhook falhar
 - [x] Revisão de segurança com foco em acesso entre quadras e webhook
 - [ ] Fluxo completo testado em Android e iPhone, vindo do WhatsApp e do Instagram

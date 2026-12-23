@@ -2,7 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022"],
-    "types": ["@cloudflare/workers-types", "node"]
+    "types": ["@cloudflare/workers-types", "node"],
+    // Os scripts rodam direto no Node, que exige a extensão no import.
+    "allowImportingTsExtensions": true
   },
   "include": ["src", "test"]
 }

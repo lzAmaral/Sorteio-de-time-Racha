@@ -5,12 +5,12 @@
  * Uso, na raiz: npm run liberar -- <endereço da quadra> <meses> [--remote]
  * O endereço é o fim de /q/…. Sem `--remote`, é o banco local do `npm run dev:api`.
  */
-import { spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { registerHooks } from "node:module";
 import { extname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
+import { queryDb } from "./d1.ts";
 
 export interface Target {
   id: string;
@@ -55,22 +55,6 @@ const formatDate = (instant: number) =>
     timeStyle: "short",
   });
 
-function query<Row>(sql: string, remote: boolean): Row[] {
-  const { status, stdout, stderr } = spawnSync(
-    "wrangler",
-    ["d1", "execute", "DB", remote ? "--remote" : "--local", "--json", "--command", sql],
-    { cwd: join(import.meta.dirname, ".."), encoding: "utf8" },
-  );
-  if (status !== 0) {
-    if (!remote && stdout.includes("no such table")) {
-      throw new Error("O banco local ainda não existe. Rode `npm run dev:api` uma vez.");
-    }
-    throw new Error(`O Wrangler não conseguiu usar o banco:\n${stdout}${stderr}`);
-  }
-  const [{ results }] = JSON.parse(stdout) as [{ results: Row[] }];
-  return results;
-}
-
 /** A conta do período é a do core. O Node só a carrega com a extensão no import. */
 async function loadPackages() {
   registerHooks({
@@ -96,7 +80,7 @@ async function main() {
   const { slug, months } = parseTarget(positionals[0], positionals[1]);
   const { paidPeriod, newId } = await loadPackages();
 
-  const [arena] = query<Target>(targetQuery(slug), values.remote);
+  const [arena] = queryDb<Target>(targetQuery(slug), values.remote);
   if (!arena) throw new Error(`Nenhuma quadra com o endereço "${slug}".`);
   const now = Date.now();
   const period = {
@@ -124,7 +108,7 @@ async function main() {
     console.log("Cancelado. Nada foi gravado.");
     return;
   }
-  if (query(grantQuery(arena, period, now), values.remote).length === 0) {
+  if (queryDb(grantQuery(arena, period, now), values.remote).length === 0) {
     throw new Error("O prazo da quadra mudou agora há pouco. Nada foi gravado; rode de novo.");
   }
   console.log(`Liberado até ${formatDate(period.endsAt)}.`);

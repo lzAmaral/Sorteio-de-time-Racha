@@ -1,6 +1,7 @@
 # Operação
 
-O que fazer para ser avisado de um problema, e quanto cada limite deixa passar.
+O que fazer para ser avisado de um problema, como guardar e recuperar os dados, e quanto cada limite
+deixa passar.
 
 ## Alerta no celular
 
@@ -53,6 +54,71 @@ npm exec --workspace=@racha/api -- wrangler d1 execute DB --remote --command "
 
 O alerta não vê entrega recusada por segredo errado (`401`): ela não é gravada, e aparece só no
 painel da AbacatePay. Nesse caso, o pagamento é liberado pela conferência automática, a cada 5 minutos.
+
+## Cópia de segurança
+
+| O que aconteceu | O que usar |
+|---|---|
+| Dado apagado ou alterado por engano, há poucos dias | Time Travel, da Cloudflare: volta o banco a qualquer minuto dos últimos 7 dias (30 no plano pago). Já vem ligado |
+| Banco excluído, conta da Cloudflare perdida, ou erro mais antigo que isso | a cópia guardada fora da Cloudflare |
+
+### Fazer a cópia
+
+**Uma vez por semana e antes de mexer no banco à mão:**
+
+```bash
+npm run backup -- --remote                        # guarda em ~/VaiTerRacha-backups
+npm run backup -- --remote --pasta /Volumes/HD    # ou em outra pasta
+```
+
+O comando restaura a cópia em um banco temporário e só guarda se as linhas baterem. Enquanto copia,
+o banco não responde a outras consultas: são segundos, mas prefira um horário sem movimento.
+
+O arquivo tem nome e telefone de clientes e os links das reservas. Não mande para ninguém nem
+guarde em pasta compartilhada. Dentro de um repositório o comando recusa, porque este é público. As
+cópias com mais de 30 dias são apagadas quando você faz uma nova na mesma pasta.
+
+Para consultar uma cópia sem mexer em nada:
+
+```bash
+sqlite3 :memory: ".read vaiterracha-producao-2027-01-05T1200Z.sql" "SELECT name, city FROM arenas"
+```
+
+### Voltar no tempo
+
+**Desfaz tudo o que aconteceu depois do minuto escolhido, em todas as quadras.** Para recuperar
+poucos registros, consulte uma cópia e grave só eles.
+
+```bash
+npm exec --workspace=@racha/api -- wrangler d1 time-travel restore DB --timestamp=2027-01-05T14:30:00-03:00
+```
+
+O comando mostra o `bookmark` de antes da volta. Guarde: `time-travel restore DB --bookmark=…`
+desfaz a volta.
+
+### Restaurar a cópia em um banco novo
+
+1. Crie o banco e copie o `database_id` que aparece para `apps/api/wrangler.jsonc`. Se o antigo
+   ainda existir, use outro nome aqui e em `database_name`:
+
+   ```bash
+   npm exec --workspace=@racha/api -- wrangler d1 create vaiterracha --location enam --update-config=false
+   ```
+
+2. Restaure no banco **vazio**, com o caminho completo do arquivo. A cópia já traz a estrutura:
+
+   ```bash
+   npm exec --workspace=@racha/api -- wrangler d1 execute DB --remote --file ~/VaiTerRacha-backups/ARQUIVO.sql
+   ```
+
+3. Publique (README, "Publicando"). O deploy aplica as migrations mais novas que a cópia. Em uma
+   conta nova da Cloudflare, grave também os segredos do Google e da AbacatePay.
+
+O que aconteceu depois da cópia não volta. Confira no painel da AbacatePay quem pagou de lá para cá
+e libere com `npm run liberar`; avise os donos para conferirem a agenda.
+
+Ensaiado em 23/12/2026 com 20 mil linhas de teste, em um D1 local: as tabelas e os índices voltaram
+idênticos, em 6 segundos. Os passos 1 e 3 e a volta no tempo não foram ensaiados.
 
 ## Limites
 
@@ -110,7 +176,7 @@ npm exec --workspace=@racha/api -- wrangler d1 execute DB --remote --command "
 
 Se foram 300 em um dia, a página só volta a aceitar 24 horas depois. Para voltar antes, apague os
 falsos que não valem mais. **Não tem volta:** troque `DELETE` por `SELECT customer_name, status` e
-confira a lista antes.
+confira a lista antes. Faça também uma cópia de segurança.
 
 ```bash
 npm exec --workspace=@racha/api -- wrangler d1 execute DB --remote --command "
