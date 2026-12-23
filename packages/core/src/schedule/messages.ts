@@ -8,12 +8,6 @@ import type { Interval } from "./types";
  * lida no dia seguinte, quando "hoje" já é outro dia.
  */
 
-/** Conversa com um número. Sem número, o WhatsApp pergunta para quem mandar. */
-export function whatsAppChatUrl(phone: string | null, text?: string): string {
-  const search = text ? `?text=${encodeURIComponent(text)}` : "";
-  return `https://wa.me/${(phone ?? "").replace(/\D/g, "")}${search}`;
-}
-
 /**
  * Horários livres de um dia, por quadra. `starts` vem de `availableStarts`: inícios seguidos
  * viram um intervalo só, "19h às 22h". Quadra sem horário livre não aparece.

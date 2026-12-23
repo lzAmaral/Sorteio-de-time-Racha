@@ -44,6 +44,8 @@ const pages = readdirSync(site, { recursive: true, encoding: "utf8" })
   .filter((file) => file.endsWith(".html") && !["index.html", "404.html"].includes(file))
   .map((file) => ({ file, path: `/${file.replace(/(^|\/)index\.html$|\.html$/, "$1")}` }));
 
+// Não ponha cache longo em `/_next/static/*`: a regra vale também para o 404, e o arquivo pedido
+// no meio de uma publicação ficaria guardado como erro no aparelho.
 const rules = [
   ["/*", ...Object.entries({
     ...SECURITY_HEADERS,

@@ -1,4 +1,4 @@
-import { bookingBlocks } from "@racha/core";
+import { bookingBlocks, checkPhone } from "@racha/core";
 import type { Weekday } from "@racha/core";
 import * as z from "zod";
 
@@ -53,18 +53,14 @@ export const text = (max: number) =>
 /** Texto que aceita quebra de linha. */
 export const multilineText = (max: number) => z.string().trim().min(1).max(max);
 
-/**
- * Celular ou fixo brasileiro com DDD, digitado de qualquer jeito. Sai como "+55…". Fixo
- * vale porque muita quadra usa WhatsApp Business no número do balcão.
- */
+/** Telefone brasileiro com DDD, digitado de qualquer jeito. Sai como "+55…". */
 export const phone = z
   .string()
   .max(30)
   .transform((raw, context) => {
-    const digits = raw.replace(/\D/g, "");
-    const local = /^(?:55)?([1-9]{2}(?:9\d{8}|[2-5]\d{7}))$/.exec(digits)?.[1];
-    if (local) return `+55${local}`;
-    context.addIssue({ code: "custom", message: "Telefone inválido: informe DDD e número" });
+    const checked = checkPhone(raw);
+    if (checked.ok) return checked.phone;
+    context.addIssue({ code: "custom", message: checked.message });
     return z.NEVER;
   });
 

@@ -1,24 +1,33 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { BookingScreen } from "@/features/reserva/booking-screen";
+import { PageColumn } from "@/features/reserva/page-column";
 import { SITE_NAME } from "@/lib/site";
 
+const title = `Sua reserva — ${SITE_NAME}`;
+const description = "Acompanhe seu pedido de reserva.";
+
+/** Igual para todas: o link é secreto, então a prévia não conta nada sobre a reserva. */
 export const metadata: Metadata = {
-  title: `Sua reserva — ${SITE_NAME}`,
+  title,
+  description,
+  alternates: { canonical: null },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: SITE_NAME,
+    title,
+    description,
+    images: [{ url: "/icons/icon-512.png", width: 512, height: 512, alt: SITE_NAME }],
+  },
+  twitter: { card: "summary", title, description },
   robots: { index: false, follow: false },
 };
 
-/** Página provisória de `/reserva/:token`, entregue pelo Worker. A T06 a substitui. */
+/** `/reserva/:token`, entregue pelo Worker. O token só existe no navegador. */
 export default function ReservaPage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
-      <h1 className="text-2xl font-semibold tracking-tight">Sua reserva</h1>
-      <p className="text-muted-foreground">Em breve você vai acompanhar sua reserva por aqui.</p>
-      <Link
-        href="/"
-        className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 font-medium text-primary-foreground"
-      >
-        Sortear times
-      </Link>
-    </main>
+    <PageColumn>
+      <BookingScreen />
+    </PageColumn>
   );
 }

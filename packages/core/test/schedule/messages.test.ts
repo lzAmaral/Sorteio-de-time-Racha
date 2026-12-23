@@ -4,7 +4,6 @@ import {
   bookingMessage,
   firstName,
   freeHoursMessage,
-  whatsAppChatUrl,
 } from "../../src/schedule";
 import type { Interval } from "../../src/schedule";
 import { at, between } from "./helpers";
@@ -81,14 +80,6 @@ describe("bookingMessage", () => {
     expect(text).toContain("combinarmos a devolução");
     expect(text.endsWith(input.url)).toBe(true);
   });
-});
-
-it("abre a conversa certa no WhatsApp", () => {
-  expect(whatsAppChatUrl("+5581998765432", "Oi, tudo bem?")).toBe(
-    "https://wa.me/5581998765432?text=Oi%2C%20tudo%20bem%3F",
-  );
-  expect(whatsAppChatUrl("+5581998765432")).toBe("https://wa.me/5581998765432");
-  expect(whatsAppChatUrl(null, "Oi")).toBe("https://wa.me/?text=Oi");
 });
 
 it("chama pelo primeiro nome", () => {

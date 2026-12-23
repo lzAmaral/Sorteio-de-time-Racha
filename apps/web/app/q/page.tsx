@@ -1,24 +1,38 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { ArenaScreen } from "@/features/reserva/arena-screen";
+import { PageColumn } from "@/features/reserva/page-column";
 import { SITE_NAME } from "@/lib/site";
 
+const title = `Reserve sua quadra — ${SITE_NAME}`;
+const description = "Veja os horários livres e peça sua reserva pelo celular, sem criar conta.";
+
+/**
+ * O que vale quando não se sabe a quadra. Ao entregar `/q/:slug`, o Worker troca o título e a
+ * descrição pelos dela (apps/api/src/arena-page.ts).
+ */
 export const metadata: Metadata = {
-  title: `Página da quadra — ${SITE_NAME}`,
+  title,
+  description,
+  // O endereço de verdade tem o `slug`, que o build não conhece.
+  alternates: { canonical: null },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: SITE_NAME,
+    title,
+    description,
+    // A imagem do site fala do sorteio. O símbolo sai pequeno, ao lado do nome da quadra.
+    images: [{ url: "/icons/icon-512.png", width: 512, height: 512, alt: SITE_NAME }],
+  },
+  twitter: { card: "summary", title, description },
   robots: { index: false, follow: false },
 };
 
-/** Página provisória de `/q/:slug`, entregue pelo Worker. A T06 a substitui. */
+/** `/q/:slug`, entregue pelo Worker. O `slug` só existe no navegador. */
 export default function QuadraPage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
-      <h1 className="text-2xl font-semibold tracking-tight">Página da quadra</h1>
-      <p className="text-muted-foreground">Em breve você vai ver os horários livres e reservar por aqui.</p>
-      <Link
-        href="/"
-        className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 font-medium text-primary-foreground"
-      >
-        Sortear times
-      </Link>
-    </main>
+    <PageColumn>
+      <ArenaScreen />
+    </PageColumn>
   );
 }

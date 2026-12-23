@@ -33,6 +33,7 @@ export type { DayPrices, HoursGroup, PriceException, PricePlan } from "./plan";
 export {
   formatDate,
   formatDay,
+  formatLongDate,
   formatTime,
   formatTimeRange,
   formatWeekdays,
@@ -47,7 +48,7 @@ export {
   summarizePeriods,
 } from "./day";
 export type { CourtDay, DayPeriod, DayStart, PeriodSummary } from "./day";
-export { bookingMessage, firstName, freeHoursMessage, whatsAppChatUrl } from "./messages";
+export { bookingMessage, firstName, freeHoursMessage } from "./messages";
 export { weeklyOccurrences } from "./weekly";
 export type { WeeklyOccurrence } from "./weekly";
 export {

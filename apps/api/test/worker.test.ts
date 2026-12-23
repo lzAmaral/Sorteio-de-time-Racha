@@ -1,9 +1,13 @@
 import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
+import { createDb } from "@racha/db";
+import { arenas } from "@racha/db/schema";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/index";
 import { API_CSP, SECURITY_HEADERS } from "../src/security-headers";
+import { seedArena } from "./support/seed";
 import { startWorker } from "./support/worker";
 import type { TestWorker } from "./support/worker";
 
@@ -90,6 +94,78 @@ describe("páginas", () => {
       }
     },
   );
+});
+
+describe("prévia do link da quadra", () => {
+  /** Quadra no banco; devolve o endereço dela. */
+  async function arena(values: Partial<typeof arenas.$inferInsert> = {}) {
+    const db = createDb(server.env.DB);
+    const { arenaId } = await seedArena(db);
+    await db
+      .update(arenas)
+      .set({ name: "Arena do Zé", city: "Recife", publishedAt: Date.now(), ...values })
+      .where(eq(arenas.id, arenaId));
+    return `/q/arena-${arenaId}`;
+  }
+
+  /** O que o WhatsApp lê: o título e o conteúdo de cada `meta`, sem executar nada. */
+  const read = (html: string) => ({
+    title: /<title>(.*?)<\/title>/.exec(html)?.[1],
+    meta: (name: string) =>
+      new RegExp(`<meta (?:name|property)="${name}" content="(.*?)"`).exec(html)?.[1],
+  });
+
+  it("mostra o nome e a cidade, e mais nada muda na página", async () => {
+    const generic = await get("/q");
+    const { status, headers, body } = await get(await arena());
+    expect(status).toBe(200);
+    // Etiqueta do arquivo genérico deixaria o nome antigo no aparelho.
+    expect(headers.get("etag")).toBeNull();
+
+    const { title, meta } = read(body);
+    expect(title).toBe("Arena do Zé, Recife");
+    expect(meta("og:title")).toBe(title);
+    expect(meta("twitter:title")).toBe(title);
+    expect(meta("og:description")).toBeTruthy();
+
+    const original = read(generic.body);
+    expect(body.replaceAll("Arena do Zé, Recife", "?").replaceAll(" />", "/>")).toBe(
+      generic.body
+        .replace(`<title>${original.title}</title>`, "<title>?</title>")
+        .replaceAll(`title" content="${original.meta("og:title")}"`, 'title" content="?"'),
+    );
+  });
+
+  it("nome com HTML sai como texto", async () => {
+    const { body } = await get(await arena({ name: `"><script>a()</script>`, city: "R&B</title>" }));
+    const { title, meta } = read(body);
+    expect(title).toBe(`"&gt;&lt;script&gt;a()&lt;/script&gt;, R&amp;B&lt;/title&gt;`);
+    expect(meta("og:title")).toBe(
+      "&quot;&gt;&lt;script&gt;a()&lt;/script&gt;, R&amp;B&lt;/title&gt;",
+    );
+    expect(meta("twitter:title")).toBe(meta("og:title"));
+  });
+
+  it("adianta as consultas que a tela faz ao abrir", async () => {
+    const path = await arena();
+    const link = async (search = "") =>
+      Array.from((await get(path + search)).headers.get("link")!.matchAll(/<(.*?)>/g), ([, url]) => url!);
+
+    const urls = await link("?utm_source=whatsapp");
+    expect(urls).toHaveLength(2);
+    for (const url of urls) expect((await get(url)).status, url).toBe(200);
+    // Com dia no endereço, a tela começa por outra consulta.
+    expect(await link("?dia=2027-01-05")).toEqual(urls.slice(0, 1));
+  });
+
+  it("quadra fora do ar continua com o texto genérico", async () => {
+    const { body } = await get(await arena({ publishedAt: null }));
+    expect(body).toBe((await get("/q")).body);
+  });
+
+  it("o link da reserva não conta nada", async () => {
+    expect((await get("/reserva/abc")).body).toBe((await get("/reserva")).body);
+  });
 });
 
 describe("cabeçalhos de segurança", () => {

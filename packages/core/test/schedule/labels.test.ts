@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   formatDate,
   formatDay,
+  formatLongDate,
   formatTime,
   formatTimeRange,
   formatWeekdays,
@@ -23,6 +24,11 @@ it("escreve a hora como se fala", () => {
 it("escreve a data com o dia da semana", () => {
   expect(formatDate("2026-12-23")).toBe("qua., 23/12");
   expect(formatDate("2027-01-03")).toBe("dom., 03/01");
+});
+
+it("escreve a data por extenso", () => {
+  expect(formatLongDate("2026-12-23")).toBe("quarta, 23 de dezembro");
+  expect(formatLongDate("2027-03-01")).toBe("segunda, 1 de março");
 });
 
 it.each<[Weekday[], string]>([

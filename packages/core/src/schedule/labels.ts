@@ -4,6 +4,21 @@ import type { Interval, Weekday } from "./types";
 const SHORT = ["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."] as const;
 const LONG = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"] as const;
 
+const MONTHS = [
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+] as const;
+
 /** De segunda a domingo, para "sáb. e dom." saírem juntos. */
 const WEEK: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 
@@ -34,6 +49,12 @@ export function formatTimeRange({ startsAt, endsAt }: Interval, timeZone?: strin
 /** "toda quarta", "todo sábado". */
 export function formatWeekly(weekday: Weekday): string {
   return `${weekday === 0 || weekday === 6 ? "todo" : "toda"} ${LONG[weekday]}`;
+}
+
+/** "2026-12-23" → "quarta, 23 de dezembro". Para conferir o dia antes de reservar. */
+export function formatLongDate(date: string): string {
+  const [, month, day] = date.split("-");
+  return `${LONG[weekdayOf(date)]}, ${Number(day)} de ${MONTHS[Number(month) - 1]}`;
 }
 
 /**
