@@ -19,7 +19,7 @@ const SUMMARY = [
  */
 export default function PrivacidadePage() {
   return (
-    <LegalPage title="Privacidade" summary={SUMMARY}>
+    <LegalPage path="/privacidade" title="Privacidade" summary={SUMMARY}>
       <Section title="Se você sorteia times">
         <p>
           O sorteio acontece no seu aparelho. Ele guarda ali a nota que você deu para cada nome e a

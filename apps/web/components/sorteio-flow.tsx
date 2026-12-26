@@ -9,41 +9,23 @@ import {
   playersFromAttendance,
   splitReserves,
   swapPlayers,
+  VESTS,
   whatsAppShareUrl,
   type DrawMode,
   type Player,
   type Team,
+  type Vest,
 } from "@racha/core";
-import {
-  ArrowLeft,
-  ArrowLeftRight,
-  ArrowRight,
-  Check,
-  Clock,
-  Copy,
-  Dices,
-  Hand,
-  ImageDown,
-  LoaderCircle,
-  MessageCircle,
-  Minus,
-  Plus,
-  RefreshCw,
-  Scale,
-  X,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Minus, Plus } from "lucide-react";
+import { Hero } from "@/components/hero";
+import { PlayerRow } from "@/components/player-row";
+import { TeamBlock, type SwapState } from "@/components/team-block";
+import { ActionBar } from "@/components/ui/action-bar";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { StarRating } from "@/components/star-rating";
+import { VestPicker } from "@/components/vest-picker";
 import { takeDrawList, type DrawList } from "@/features/presenca/draw-list";
 import { cn } from "@/lib/utils";
 
@@ -75,16 +57,10 @@ type Game = Pick<DrawList, "token" | "title">;
 
 const EMPTY_DRAFT: Draft = { rawText: "", players: [], game: null, isEdited: false };
 
-const PLACEHOLDER = [
-  "Cola aqui a lista, do jeito que ela está no grupo:",
-  "",
-  "1. Carlão (g)",
-  "2. João",
-  "3. Pedro - 4",
-  "4. Lucas",
-  "5. Rafa",
-  "Reservas: Tonho",
-].join("\n");
+const PLACEHOLDER = "1. Dudu (gol)\n2. Rafael\n3. Neto\n4. Bruno\nReservas: Tiago";
+
+/** Com menos do que isso fora da reserva, não há dois times. */
+const MIN_PLAYERS = 4;
 
 function loadNotes(): Record<string, StoredNote> {
   try {
@@ -136,9 +112,17 @@ function draftFrom({ confirmed, waitlist, ...game }: DrawList): Draft {
 export function SorteioFlow() {
   const [step, setStep] = useState<Step>("lista");
   const [rawText, setRawText] = useState("");
+  /** Voltou ao texto com a lista já lida. Sem jogadores, o texto é sempre o que aparece. */
+  const [isEditingText, setEditingText] = useState(false);
+  /** O que dizer embaixo do texto quando colar ou ler não deu certo. */
+  const [textProblem, setTextProblem] = useState<"paste" | "empty" | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
+  /** Jogador com os controles abertos na lista. */
+  const [openId, setOpenId] = useState<string | null>(null);
   const [teamCount, setTeamCount] = useState(2);
   const [mode, setMode] = useState<DrawMode>("balanced");
+  /** A cor de cada time, na ordem deles. */
+  const [vests, setVests] = useState<readonly Vest[]>(VESTS);
   const [teams, setTeams] = useState<Team[] | null>(null);
   const [copied, setCopied] = useState(false);
   const [newName, setNewName] = useState("");
@@ -150,13 +134,15 @@ export function SorteioFlow() {
   const [isRestored, setRestored] = useState(false);
   /** Jogador em "modo troca" (primeiro toque). */
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  /** Jogador que recebeu toque inválido — dispara shake + ring vermelho. */
+  /** Jogador que recebeu toque inválido: treme e fica vermelho. */
   const [blockedId, setBlockedId] = useState<string | null>(null);
   const [swapMessage, setSwapMessage] = useState<string | null>(null);
-  /** Geração do PNG em andamento (botão "Compartilhar imagem"). */
+  /** Geração do PNG em andamento (botão "Mandar imagem"). */
   const [imageBusy, setImageBusy] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const idCounter = useRef(0);
+  const textField = useRef<HTMLTextAreaElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const blockedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messageTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -201,20 +187,49 @@ export function SorteioFlow() {
     save("sessionStorage", DRAFT_KEY, isEmpty ? null : { rawText, players, game, isEdited });
   }, [isRestored, arrival, rawText, players, game, isEdited]);
 
-  function readList() {
-    const parsed = parseList(rawText);
+  /** O texto mudou: a lista lida antes não vale mais. */
+  function changeText(text: string) {
+    setRawText(text);
+    setPlayers([]);
+    setTextProblem(null);
+  }
+
+  function readList(text: string) {
     const notes = loadNotes();
-    setPlayers(
-      parsed.map((p) => {
-        const note = notes[p.name.toLowerCase()];
-        if (!note) return p;
-        return {
-          ...p,
-          skill: p.skillExplicit ? p.skill : note.skill,
-          isGoalkeeper: p.isGoalkeeper || note.gk,
-        };
-      }),
-    );
+    const read = parseList(text).map((p) => {
+      const note = notes[p.name.toLowerCase()];
+      if (!note) return p;
+      return {
+        ...p,
+        skill: p.skillExplicit ? p.skill : note.skill,
+        isGoalkeeper: p.isGoalkeeper || note.gk,
+      };
+    });
+    setPlayers(read);
+    if (read.length > 0) showPlayers();
+    else setTextProblem("empty");
+  }
+
+  async function pasteList() {
+    let text = "";
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      // O navegador não deixou: a pessoa cola com o dedo.
+    }
+    if (text.trim()) {
+      changeText(text);
+      readList(text);
+    } else {
+      setTextProblem("paste");
+      textField.current?.focus();
+    }
+  }
+
+  function showPlayers() {
+    setEditingText(false);
+    setOpenId(null);
+    goTo("lista");
   }
 
   function updatePlayer(id: string, patch: Partial<Player>) {
@@ -247,6 +262,13 @@ export function SorteioFlow() {
     setEdited(true);
   }
 
+  function removePlayer(id: string) {
+    setPlayers((current) => current.filter((p) => p.id !== id));
+    setEdited(true);
+    // O botão tocado sumiu: sem isto, quem usa teclado volta ao topo da página.
+    list.current?.focus({ preventScroll: true });
+  }
+
   useEffect(
     () => () => {
       if (blockedTimer.current) clearTimeout(blockedTimer.current);
@@ -255,7 +277,7 @@ export function SorteioFlow() {
     [],
   );
 
-  /** Zera o modo troca. Usado ao sortear de novo, cancelar e sair do passo. */
+  /** Zera o modo troca. Usado ao cancelar e a cada mudança de etapa. */
   function clearSwapState() {
     setSelectedId(null);
     setBlockedId(null);
@@ -272,11 +294,16 @@ export function SorteioFlow() {
 
   function sortear() {
     // Novo sorteio a partir de `players`: descarta qualquer ajuste manual.
-    clearSwapState();
     // Reservas ficam fora do sorteio (issue #5) — só aparecem no resultado.
-    setTeams(drawTeams(splitReserves(players).active, { teamCount, mode }));
+    setTeams(
+      drawTeams(splitReserves(players).active, { teamCount, mode }).map((team, i) => ({
+        ...team,
+        vest: vests[i]!,
+      })),
+    );
     goTo("resultado");
     setCopied(false);
+    setImageFailed(false);
   }
 
   /**
@@ -305,8 +332,8 @@ export function SorteioFlow() {
       blockedTimer.current = setTimeout(() => setBlockedId(null), 400);
       flashMessage(
         check.code === "mesmo-time"
-          ? "Escolhe alguém de outro time"
-          : check.message,
+          ? "Escolha alguém de outro time."
+          : `${check.message}.`,
       );
       return;
     }
@@ -320,9 +347,10 @@ export function SorteioFlow() {
 
   /**
    * Cada etapa começa do topo. A lista é mais alta que as outras telas: sem isso, quem toca
-   * em "Continuar" cai no meio das perguntas frequentes.
+   * em "Escolher os times" cai no meio das perguntas frequentes.
    */
   function goTo(next: Step) {
+    clearSwapState();
     setStep(next);
     window.scrollTo(0, 0);
   }
@@ -341,6 +369,7 @@ export function SorteioFlow() {
   // Reservas saem do sorteio mas seguem na tela: tudo que fala de tamanho de
   // time conta só os ativos (issue #5).
   const { active: activePlayers, reserves } = splitReserves(players);
+  const hasEnough = activePlayers.length >= MIN_PLAYERS;
   /** Texto do zap: times + lista de espera na ordem da lista. */
   function resultText(current: Team[]): string {
     return formatWhatsApp(current, { reserves });
@@ -368,492 +397,354 @@ export function SorteioFlow() {
   }
 
   const maxTeams = Math.min(8, Math.max(2, Math.floor(activePlayers.length / 2)));
-  const stepIndex = step === "lista" ? 0 : step === "config" ? 1 : 2;
 
   // Marcar muita gente como reserva pode deixar o número de times salvo maior
   // do que a lista aguenta — reduz sozinho em vez de estourar no sorteio.
   useEffect(() => {
-    if (activePlayers.length >= 4) setTeamCount((n) => Math.min(n, maxTeams));
-  }, [activePlayers.length, maxTeams]);
+    if (hasEnough) setTeamCount((n) => Math.min(n, maxTeams));
+  }, [hasEnough, maxTeams]);
 
-  const selectedPlayer =
-    (selectedId &&
-      teams?.flatMap((t) => t.players).find((p) => p.id === selectedId)) ||
-    null;
+  const drawnPlayers = teams?.flatMap((t) => t.players) ?? [];
+  const selectedPlayer = drawnPlayers.find((p) => p.id === selectedId) ?? null;
+
+  function swapStateOf({ id }: Player): SwapState {
+    if (id === blockedId) return "blocked";
+    if (id === selectedId) return "selected";
+    return selectedId && teams && canSwap(teams, selectedId, id).ok ? "available" : "idle";
+  }
+
+  if (step === "lista" && !arrival && !game && (isEditingText || players.length === 0)) {
+    return (
+      <>
+        <Hero title="Times equilibrados em segundos" className="-mx-4">
+          Cola a lista do grupo e sorteia. De graça e sem conta.
+        </Hero>
+        <div className="grid gap-2 py-6">
+          <Label htmlFor="lista">Lista do grupo</Label>
+          <Textarea
+            ref={textField}
+            id="lista"
+            value={rawText}
+            onChange={(e) => changeText(e.target.value)}
+            placeholder={PLACEHOLDER}
+            aria-describedby="lista-ajuda"
+            aria-invalid={textProblem === "empty"}
+            className="min-h-52 resize-none"
+          />
+          <p
+            id="lista-ajuda"
+            role="status"
+            className={
+              textProblem === "empty"
+                ? "font-semibold text-destructive"
+                : textProblem
+                  ? "font-semibold"
+                  : "text-muted-foreground"
+            }
+          >
+            {textProblem === "empty"
+              ? "Não achamos nenhum nome. Escreva um jogador por linha."
+              : textProblem === "paste"
+                ? "O celular não deixou colar por aqui. Segure o dedo no campo e toque em Colar."
+                : players.length > 0
+                  ? "Se você mudar o texto, a lista é lida de novo: confira as reservas."
+                  : "Pode colar com número, emoji e horário. A gente separa os nomes."}
+          </p>
+          <a
+            href="/quadras"
+            className="mt-2 flex min-h-14 flex-wrap items-center justify-between gap-x-3 rounded-lg bg-muted px-4 py-3 outline-none hover:bg-muted-pressed focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Tem uma quadra? <span className="font-semibold text-link">Alugue pelo celular</span>
+          </a>
+        </div>
+        <ActionBar>
+          <Button
+            size="lg"
+            className="w-full"
+            onClick={() => {
+              if (!rawText.trim()) void pasteList();
+              else if (players.length > 0) showPlayers();
+              else readList(rawText);
+            }}
+          >
+            {rawText.trim() ? "Conferir a lista" : "Colar lista"}
+          </Button>
+        </ActionBar>
+      </>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-4">
-      <StepNav current={stepIndex} />
+    <>
+      <StepNav current={step} onGo={goTo} />
 
-      {step === "lista" && arrival && (
-        <ChooseList {...arrival} onChoose={open} />
-      )}
+      {step === "lista" && arrival && <ChooseList {...arrival} onChoose={open} />}
 
       {step === "lista" && !arrival && (
         <>
-          {game ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Lista de presença</CardTitle>
-                <CardDescription>
-                  {game.title}. Quem confirmou já está aqui embaixo
-                  {reserves.length > 0 && ", e a fila de espera entrou como reserva"}.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button
-                  variant="outline"
-                  className="w-full"
-                  onClick={() => open(EMPTY_DRAFT)}
-                >
-                  Usar outra lista
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-            <Card>
-              <CardHeader>
-                <CardTitle>Cola a lista do grupo</CardTitle>
-                <CardDescription>
-                  Números, seções de goleiro e de reservas, ✅ de confirmação —
-                  pode colar do jeito que estiver.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Textarea
-                  value={rawText}
-                  onChange={(e) => setRawText(e.target.value)}
-                  onBlur={readList}
-                  placeholder={PLACEHOLDER}
-                  rows={8}
-                  className="resize-none font-mono text-[13px] leading-5"
-                />
-              </CardContent>
-            </Card>
-          )}
-
-          {players.length > 0 && (
-            <Card >
-              <CardHeader>
-                <CardTitle>
-                  {players.length} jogadores
-                  <Badge variant="neutral" className="ml-2 align-middle">
-                    {players.filter((p) => p.isGoalkeeper).length} no gol
-                  </Badge>
-                  {reserves.length > 0 && (
-                    <Badge variant="neutral" className="ml-1.5 align-middle gap-1">
-                      <Clock className="size-3" />
-                      {reserves.length}{" "}
-                      {reserves.length === 1 ? "reserva" : "reservas"}
-                    </Badge>
-                  )}
-                </CardTitle>
-                <CardDescription>
-                  Ajusta as notas (só você vê), marca quem é goleiro e quem é
-                  reserva (fica fora do sorteio).
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ul className="divide-y divide-border">
-                  {players.map((p) => (
-                    <li
-                      key={p.id}
-                      className="flex items-center gap-1.5 py-1.5"
-                    >
-                      <Button
-                        variant={p.isGoalkeeper ? "selected" : "ghost"}
-                        size="icon"
-                        className="size-7"
-                        aria-label={`${p.name}: alternar goleiro`}
-                        onClick={() =>
-                          updatePlayer(p.id, { isGoalkeeper: !p.isGoalkeeper })
-                        }
-                      >
-                        <Hand
-                          className={cn(!p.isGoalkeeper && "stroke-placeholder")}
-                        />
-                      </Button>
-                      {/* Um toque aqui promove/rebaixa reserva (issue #5). */}
-                      <Button
-                        variant={p.isReserve ? "selected" : "ghost"}
-                        size="icon"
-                        className="size-7"
-                        aria-label={
-                          p.isReserve
-                            ? `${p.name}: promover a titular`
-                            : `${p.name}: marcar como reserva`
-                        }
-                        aria-pressed={!!p.isReserve}
-                        onClick={() =>
-                          updatePlayer(p.id, { isReserve: !p.isReserve })
-                        }
-                      >
-                        <Clock
-                          className={cn(!p.isReserve && "stroke-placeholder")}
-                        />
-                      </Button>
-                      <span
-                        className={cn(
-                          "min-w-0 flex-1 truncate text-sm font-medium",
-                          p.isReserve && "text-muted-foreground line-through",
-                        )}
-                      >
-                        {p.name}
-                      </span>
-                      <div className={cn(p.isReserve && "opacity-40")}>
-                        <StarRating
-                          value={p.skill}
-                          onChange={(skill) => updatePlayer(p.id, { skill })}
-                        />
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Remover ${p.name}`}
-                        className="size-7 text-placeholder hover:text-destructive"
-                        onClick={() => {
-                          setPlayers((cur) => cur.filter((x) => x.id !== p.id));
-                          setEdited(true);
-                        }}
-                      >
-                        <X />
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-3 flex gap-2">
-                  <Input
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && addPlayer()}
-                    placeholder="Chegou mais um? Nome…"
-                  />
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Adicionar jogador"
-                    onClick={addPlayer}
-                  >
-                    <Plus />
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {players.length > 0 && activePlayers.length < 4 && (
-            <p className="text-center text-xs text-muted-foreground">
-              Precisa de pelo menos 4 jogadores fora da reserva pra sortear.
+          <div className="pt-5 pb-6">
+            <h1 className="type-display">{countPlayers(players)}</h1>
+            <div className="mt-1 flex items-center justify-between gap-3">
+              <p>{rolesOf(players)}</p>
+              <Button
+                variant="link"
+                onClick={() => {
+                  if (game) open(EMPTY_DRAFT);
+                  else setEditingText(true);
+                  goTo("lista");
+                }}
+              >
+                {game ? "Usar outra lista" : "Editar lista"}
+              </Button>
+            </div>
+            {game && (
+              <p className="mt-3 rounded-lg bg-muted p-4 break-words">
+                <strong>{game.title}.</strong> Quem confirmou presença já está aqui
+                {reserves.length > 0 && ", e a fila de espera entrou como reserva"}.
+              </p>
+            )}
+            <p className="mt-3 text-muted-foreground">
+              Toque em um jogador para mudar nota, gol ou reserva. As notas só você vê.
             </p>
-          )}
-
-          <Button
-            size="lg"
-            className="h-11 w-full text-[15px]"
-            disabled={activePlayers.length < 4}
-            onClick={() => goTo("config")}
-          >
-            Continuar
-            <ArrowRight data-icon="inline-end" />
-          </Button>
+            <ul
+              ref={list}
+              tabIndex={-1}
+              aria-label="Jogadores"
+              className="mt-3 border-t border-divider outline-none"
+            >
+              {players.map((p) => (
+                <PlayerRow
+                  key={p.id}
+                  player={p}
+                  isOpen={openId === p.id}
+                  onToggle={() => setOpenId(openId === p.id ? null : p.id)}
+                  onChange={(patch) => updatePlayer(p.id, patch)}
+                  onRemove={() => removePlayer(p.id)}
+                />
+              ))}
+            </ul>
+            <form
+              className="mt-6 grid gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                addPlayer();
+              }}
+            >
+              <Label htmlFor="novo-jogador">Chegou mais um?</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="novo-jogador"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Nome"
+                  autoComplete="off"
+                />
+                <Button
+                  type="submit"
+                  variant="outline"
+                  className="size-14 px-0"
+                  aria-label="Adicionar jogador"
+                >
+                  <Plus />
+                </Button>
+              </div>
+            </form>
+          </div>
+          <ActionBar className="flex-col items-stretch">
+            {!hasEnough && (
+              <p>Faltam jogadores: são pelo menos {MIN_PLAYERS} fora da reserva.</p>
+            )}
+            <Button size="lg" disabled={!hasEnough} onClick={() => goTo("config")}>
+              Escolher os times
+            </Button>
+          </ActionBar>
         </>
       )}
 
       {step === "config" && (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle>Quantos times?</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center justify-center gap-6 py-2">
+          <div className="grid grid-cols-1 gap-8 pt-5 pb-6">
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 aria-live="polite" className="type-display min-w-0 flex-1">
+                  {teamTitle(activePlayers.length, teamCount)}
+                </h1>
                 <Button
                   variant="outline"
-                  size="icon"
-                  className="rounded-full"
+                  className="size-14 px-0"
                   aria-label="Menos um time"
+                  disabled={teamCount <= 2}
                   onClick={() => setTeamCount((n) => Math.max(2, n - 1))}
                 >
                   <Minus />
                 </Button>
-                <span className="w-12 text-center text-4xl font-semibold tracking-tight tabular-nums">
-                  {teamCount}
-                </span>
                 <Button
                   variant="outline"
-                  size="icon"
-                  className="rounded-full"
+                  className="size-14 px-0"
                   aria-label="Mais um time"
+                  disabled={teamCount >= maxTeams}
                   onClick={() => setTeamCount((n) => Math.min(maxTeams, n + 1))}
                 >
                   <Plus />
                 </Button>
               </div>
-              <p className="text-center text-sm text-muted-foreground">
-                {teamSummary(activePlayers.length, teamCount)}
+              <p className="mt-3 text-muted-foreground">
+                {teamSummary(activePlayers.length, teamCount, reserves.length)}
               </p>
-              {reserves.length > 0 && (
-                <p className="mt-1 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
-                  <Clock className="size-3" />+ {reserves.length}{" "}
-                  {reserves.length === 1 ? "reserva" : "reservas"} de fora do
-                  sorteio
-                </p>
-              )}
-            </CardContent>
-          </Card>
+            </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Tipo de sorteio</CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-2">
-              <ModeOption
-                active={mode === "balanced"}
-                onClick={() => setMode("balanced")}
-                icon={<Scale className="size-4" />}
-                title="Equilibrado"
-                subtitle="usa as notas"
-              />
-              <ModeOption
-                active={mode === "random"}
-                onClick={() => setMode("random")}
-                icon={<Dices className="size-4" />}
-                title="Aleatório"
-                subtitle="pura sorte"
-              />
-            </CardContent>
-          </Card>
+            <fieldset className="min-w-0">
+              <legend className="type-title mb-2">Como sortear</legend>
+              <div className="grid gap-2">
+                <ModeOption
+                  checked={mode === "balanced"}
+                  onChange={() => setMode("balanced")}
+                  title="Equilibrado"
+                  description="Usa as notas que você deu"
+                />
+                <ModeOption
+                  checked={mode === "random"}
+                  onChange={() => setMode("random")}
+                  title="Aleatório"
+                  description="Pura sorte"
+                />
+              </div>
+            </fieldset>
 
-          <Button size="lg" className="h-11 w-full text-[15px]" onClick={sortear}>
-            Sortear times
-          </Button>
-          <Button variant="ghost" onClick={() => goTo("lista")}>
-            <ArrowLeft data-icon="inline-start" />
-            Voltar pra lista
-          </Button>
+            <section aria-labelledby="coletes">
+              <h2 id="coletes" className="type-title">
+                Coletes
+              </h2>
+              <VestPicker vests={vests} teamCount={teamCount} onChange={setVests} />
+            </section>
+          </div>
+          <ActionBar>
+            <Button variant="outline" size="lg" className="px-5" onClick={() => goTo("lista")}>
+              Voltar
+            </Button>
+            <Button size="lg" className="flex-1" onClick={sortear}>
+              Sortear times
+            </Button>
+          </ActionBar>
         </>
       )}
 
-      {step === "resultado" && (
+      {step === "resultado" && teams && (
         <>
-          <p className="text-xs text-muted-foreground">
-            Não concordou? Toca num jogador e depois em alguém de outro time pra
-            trocar.
-          </p>
-
-          {teams?.map((team) => (
-            <Card key={team.vest.name}  className="pt-0">
-              <div className="h-1.5" style={{ background: team.vest.hex }} />
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <span
-                    className="size-3.5 rounded-full border border-black/15"
-                    style={{ background: team.vest.hex }}
-                  />
-                  Time {team.vest.name}
-                  <Badge variant="neutral" className="ml-auto">
-                    {team.players.length} jogadores
-                  </Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ol className="flex flex-col gap-0.5">
-                  {team.players.map((p, i) => {
-                    const isSelected = selectedId === p.id;
-                    const isBlocked = blockedId === p.id;
-                    const unavailable =
-                      !!selectedPlayer &&
-                      !isSelected &&
-                      !!teams &&
-                      !canSwap(teams, selectedPlayer.id, p.id).ok;
-                    return (
-                      <li key={p.id}>
-                        <button
-                          type="button"
-                          onClick={() => tapPlayer(p)}
-                          aria-pressed={isSelected}
-                          aria-label={
-                            isSelected
-                              ? `${p.name}: selecionado para troca, toca de novo pra cancelar`
-                              : `${p.name}: selecionar para troca`
-                          }
-                          className={cn(
-                            "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm transition-colors",
-                            isSelected &&
-                              "bg-muted ring-2 ring-selected ring-inset",
-                            isBlocked &&
-                              "animate-shake bg-destructive-bg ring-1 ring-destructive ring-inset",
-                            !isSelected && !isBlocked && "hover:bg-muted",
-                            unavailable && !isBlocked && "opacity-40",
-                          )}
-                        >
-                          <span className="w-4 text-right text-xs text-muted-foreground tabular-nums">
-                            {i + 1}
-                          </span>
-                          <span className="font-medium">{p.name}</span>
-                          {p.isGoalkeeper && (
-                            <Badge variant="neutral" className="ml-auto gap-1">
-                              <Hand className="size-3" />
-                              goleiro
-                            </Badge>
-                          )}
-                          {isSelected && (
-                            <ArrowLeftRight
-                              className={cn(
-                                "size-3.5 text-foreground",
-                                !p.isGoalkeeper && "ml-auto",
-                              )}
-                            />
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </CardContent>
-            </Card>
-          ))}
-
-          {reserves.length > 0 && (
-            <Card >
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Clock className="size-3.5 text-muted-foreground" />
-                  Reservas
-                  <Badge variant="neutral" className="ml-auto">
-                    {reserves.length} na espera
-                  </Badge>
-                </CardTitle>
-                <CardDescription>
-                  Fora do sorteio, na ordem da lista. Pra escalar alguém, volta
-                  pra lista e toca no relógio.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ol className="flex flex-col gap-0.5">
-                  {reserves.map((p, i) => (
-                    <li
-                      key={p.id}
-                      className="flex items-center gap-3 px-2 py-2 text-sm text-muted-foreground"
-                    >
-                      <span className="w-4 text-right text-xs tabular-nums">
-                        {i + 1}
-                      </span>
-                      <span className="font-medium">{p.name}</span>
-                      {p.isGoalkeeper && (
-                        <Badge variant="neutral" className="ml-auto gap-1">
-                          <Hand className="size-3" />
-                          goleiro
-                        </Badge>
-                      )}
-                    </li>
-                  ))}
-                </ol>
-                <Button
-                  variant="outline"
-                  
-                  className="mt-3 w-full"
-                  onClick={() => {
-                    clearSwapState();
-                    goTo("lista");
-                  }}
-                >
-                  <ArrowLeft data-icon="inline-start" />
-                  Mexer nas reservas
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-
-          {(selectedPlayer || swapMessage) && (
-            <div
-              className={cn(
-                "sticky bottom-2 z-10 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs shadow-sm backdrop-blur",
-                blockedId
-                  ? "border-destructive/40 bg-destructive-bg text-destructive"
-                  : "border-input bg-background text-foreground",
-              )}
-              role="status"
-              aria-live="polite"
-            >
-              <ArrowLeftRight className="size-3.5 shrink-0" />
-              <span className="min-w-0 flex-1">
-                {swapMessage ??
-                  `${selectedPlayer!.name} selecionado — toca em alguém de outro time`}
-              </span>
-              {selectedPlayer && (
-                <Button
-                  variant="ghost"
-                  
-                  className="h-7 shrink-0 px-2 text-xs"
-                  onClick={clearSwapState}
-                >
-                  <X data-icon="inline-start" />
-                  Cancelar
-                </Button>
-              )}
+          <div className="pt-5 pb-6">
+            <h1 className="sr-only">Times sorteados</h1>
+            <p className="text-muted-foreground">Toque em dois jogadores para trocá-los.</p>
+            <div className="mt-3 grid grid-cols-1 gap-3">
+              {teams.map((team) => (
+                <TeamBlock
+                  key={team.vest.name}
+                  team={team}
+                  stateOf={swapStateOf}
+                  onTap={tapPlayer}
+                />
+              ))}
             </div>
-          )}
-
-          <Button
-            variant="outline"
-            size="lg"
-            className="h-11 w-full"
-            disabled={imageBusy}
-            onClick={shareImage}
-          >
-            {imageBusy ? (
-              <LoaderCircle data-icon="inline-start" className="animate-spin" />
-            ) : (
-              <ImageDown data-icon="inline-start" />
+            {reserves.length > 0 && (
+              <div className="mt-4 flex items-start justify-between gap-4">
+                <p className="min-w-0 break-words">
+                  <strong className="mr-2">{reserves.length === 1 ? "Reserva" : "Reservas"}</strong>
+                  {reserves.map(({ name, isGoalkeeper }) => name + (isGoalkeeper ? " (gol)" : "")).join(", ")}
+                </p>
+                <Button variant="link" aria-label="Mudar reservas" onClick={() => goTo("lista")}>
+                  Mudar
+                </Button>
+              </div>
             )}
-            {imageBusy ? "Gerando imagem…" : "Compartilhar imagem"}
-          </Button>
-          {imageFailed && (
-            <p className="text-xs text-destructive" role="status">
-              Não deu pra gerar a imagem agora — manda o texto que funciona
-              igual.
-            </p>
-          )}
-
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              variant="outline"
-              size="lg"
-              className="h-11"
-              onClick={copyResult}
-            >
-              {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
-              {copied ? "Copiado!" : "Copiar"}
-            </Button>
-            <a
-              href={teams ? whatsAppShareUrl(resultText(teams)) : "#"}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(
-                buttonVariants({ variant: "default", size: "lg" }),
-                "h-11 px-3",
-              )}
-            >
-              <MessageCircle data-icon="inline-start" />
-              Mandar no zap
-            </a>
+            <div className="mt-6 flex flex-wrap gap-x-6 gap-y-5">
+              <Button variant="link" onClick={sortear}>
+                Sortear de novo
+              </Button>
+              <Button variant="link" onClick={() => goTo("config")}>
+                Mudar times
+              </Button>
+            </div>
           </div>
-          <Button variant="outline" onClick={sortear}>
-            <RefreshCw data-icon="inline-start" />
-            Sortear de novo
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              clearSwapState();
-              goTo("config");
-            }}
-          >
-            <ArrowLeft data-icon="inline-start" />
-            Mudar times
-          </Button>
+
+          <ActionBar className="flex-col items-stretch">
+            <SwapStatus
+              player={selectedPlayer}
+              hasPartner={drawnPlayers.some((p) => swapStateOf(p) === "available")}
+              message={
+                swapMessage ??
+                (imageFailed
+                  ? "Não deu para gerar a imagem. Mande o texto, que funciona igual."
+                  : null)
+              }
+              isProblem={swapMessage ? !!selectedPlayer : imageFailed}
+              onCancel={clearSwapState}
+            />
+            {!selectedPlayer && (
+              <>
+                <a
+                  href={whatsAppShareUrl(resultText(teams))}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonVariants({ size: "lg" })}
+                >
+                  Mandar no zap
+                </a>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="outline" className="px-2" loading={imageBusy} onClick={shareImage}>
+                    {imageBusy ? "Gerando…" : "Mandar imagem"}
+                  </Button>
+                  <Button variant="outline" className="px-2" onClick={copyResult}>
+                    <span aria-live="polite">{copied ? "Copiado!" : "Copiar texto"}</span>
+                  </Button>
+                </div>
+              </>
+            )}
+          </ActionBar>
         </>
+      )}
+    </>
+  );
+}
+
+/**
+ * Durante a troca, a barra de baixo diz quem foi escolhido e como desistir, no lugar dos botões de
+ * enviar. O `role="status"` nunca sai da página: leitor de tela só avisa o que muda dentro dele.
+ */
+function SwapStatus({
+  player,
+  hasPartner,
+  message,
+  isProblem,
+  onCancel,
+}: {
+  player: Player | null;
+  /** Falso para o único goleiro: ele só troca com outro goleiro. */
+  hasPartner: boolean;
+  message: string | null;
+  isProblem: boolean;
+  onCancel: () => void;
+}) {
+  return (
+    <div className={cn("flex items-center gap-3", !player && !message && "sr-only")}>
+      <div role="status" className="min-w-0 flex-1">
+        {player && <p className="truncate font-semibold">{player.name}</p>}
+        {message ? (
+          <p className={cn(isProblem && "font-semibold text-destructive")}>{message}</p>
+        ) : (
+          player && (
+            <p>
+              {!player.isGoalkeeper
+                ? "Toque em alguém de outro time."
+                : hasPartner
+                  ? "Toque em um goleiro de outro time."
+                  : "Não há outro goleiro para trocar."}
+            </p>
+          )
+        )}
+      </div>
+      {player && (
+        <Button variant="outline" onClick={onCancel}>
+          Cancelar
+        </Button>
       )}
     </div>
   );
@@ -871,33 +762,41 @@ function ChooseList({
 }) {
   const names = current.players.map(({ name }) => name);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Qual lista você quer usar?</CardTitle>
-        <CardDescription>
+    <div className="grid gap-6 pt-5 pb-6">
+      <div>
+        <h1 className="type-display">Qual lista você quer usar?</h1>
+        <p className="mt-3 break-words">
           Você já estava montando uma lista aqui
-          {names.length > 0 && `, com ${countPlayers(current)}: ${preview(names)}`}
-          . Se trocar, ela se perde.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-2">
-        <Button
-          size="lg"
-          className="h-auto min-h-12 py-2 whitespace-normal"
-          onClick={() => onChoose(incoming)}
-        >
-          Usar a do jogo, com {countPlayers(incoming)}
+          {names.length > 0 && `, com ${countPlayers(current.players)}: ${preview(names)}`}. Se trocar,
+          ela se perde.
+        </p>
+      </div>
+      <div className="grid gap-2">
+        <Button size="lg" onClick={() => onChoose(incoming)}>
+          Usar a do jogo, com {countPlayers(incoming.players)}
         </Button>
         <Button variant="outline" size="lg" onClick={() => onChoose(current)}>
           Ficar com a que eu montei
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 
-const countPlayers = ({ players }: Draft) =>
-  `${players.length} ${players.length === 1 ? "jogador" : "jogadores"}`;
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+const countPlayers = ({ length }: readonly Player[]) => count(length, "jogador", "jogadores");
+
+/** "2 no gol · 1 reserva" */
+function rolesOf(players: readonly Player[]): string {
+  const reserves = splitReserves(players).reserves.length;
+  return [
+    `${players.filter((p) => p.isGoalkeeper).length} no gol`,
+    reserves > 0 && count(reserves, "reserva", "reservas"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 /** "Ana, Beto, Caio e mais 9" */
 const preview = (names: readonly string[]) =>
@@ -905,80 +804,95 @@ const preview = (names: readonly string[]) =>
     ? names.join(", ")
     : `${names.slice(0, 3).join(", ")} e mais ${names.length - 3}`;
 
-function StepNav({ current }: { current: number }) {
-  const steps = ["Lista", "Times", "Resultado"];
+const STEPS: { id: Step; label: string }[] = [
+  { id: "lista", label: "Lista" },
+  { id: "config", label: "Times" },
+  { id: "resultado", label: "Resultado" },
+];
+
+/** Onde a pessoa está. Dá para voltar a uma etapa já feita; a próxima abre pelo botão de baixo. */
+function StepNav({ current, onGo }: { current: Step; onGo: (step: Step) => void }) {
+  const currentIndex = STEPS.findIndex(({ id }) => id === current);
+  const item = "relative flex h-13 min-w-11 items-center justify-center rounded-sm px-1.5";
   return (
-    <nav className="flex items-center gap-1.5" aria-label="Etapas">
-      {steps.map((label, i) => (
-        <div key={label} className="flex items-center gap-1.5">
-          {i > 0 && <div className="h-px w-4 bg-border" />}
-          <span
-            className={cn(
-              "flex items-center gap-1.5 text-xs font-medium",
-              i === current ? "text-foreground" : "text-muted-foreground",
+    <nav aria-label="Etapas" className="-mx-4 border-b px-4">
+      <ol className="-mx-1.5 flex gap-2">
+        {STEPS.map(({ id, label }, i) => (
+          <li key={id}>
+            {i < currentIndex ? (
+              <button
+                type="button"
+                onClick={() => onGo(id)}
+                className={cn(
+                  item,
+                  "cursor-pointer text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                )}
+              >
+                {label}
+              </button>
+            ) : (
+              <span
+                aria-current={i === currentIndex ? "step" : undefined}
+                className={cn(
+                  item,
+                  i === currentIndex
+                    ? "font-semibold after:absolute after:inset-x-1.5 after:bottom-0 after:h-1 after:bg-foreground"
+                    : "text-muted-foreground",
+                )}
+              >
+                {label}
+              </span>
             )}
-          >
-            <span
-              className={cn(
-                "flex size-5 items-center justify-center rounded-full text-[11px] tabular-nums",
-                i < current
-                  ? "bg-selected text-selected-foreground"
-                  : i === current
-                    ? "border border-selected text-foreground"
-                    : "border border-border",
-              )}
-            >
-              {i < current ? <Check className="size-3" /> : i + 1}
-            </span>
-            {label}
-          </span>
-        </div>
-      ))}
+          </li>
+        ))}
+      </ol>
     </nav>
   );
 }
 
-function teamSummary(playerCount: number, teamCount: number): string {
+/** "2 times de 6", "3 times de 4 ou 5" */
+function teamTitle(playerCount: number, teamCount: number): string {
   const base = Math.floor(playerCount / teamCount);
-  const leftover = playerCount % teamCount;
-  if (leftover === 0) {
-    return `${playerCount} jogadores → ${teamCount} times de ${base}`;
-  }
-  return `${playerCount} jogadores → ${teamCount} times de ${base} (${leftover} ${
-    leftover > 1 ? "times ficam" : "time fica"
-  } com ${base + 1})`;
+  return `${teamCount} times de ${base}${playerCount % teamCount ? ` ou ${base + 1}` : ""}`;
+}
+
+/** "13 jogadores e 1 reserva. 1 time fica com 5." */
+function teamSummary(playerCount: number, teamCount: number, reserveCount: number): string {
+  const extra = playerCount % teamCount;
+  return [
+    `${count(playerCount, "jogador", "jogadores")}`,
+    reserveCount > 0 && ` e ${count(reserveCount, "reserva", "reservas")}`,
+    extra > 0 &&
+      `. ${count(extra, "time fica", "times ficam")} com ${Math.floor(playerCount / teamCount) + 1}.`,
+  ]
+    .filter(Boolean)
+    .join("");
 }
 
 function ModeOption({
-  active,
-  onClick,
-  icon,
   title,
-  subtitle,
+  description,
+  ...props
 }: {
-  active: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
   title: string;
-  subtitle: string;
+  description: string;
+  checked: boolean;
+  onChange: () => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "flex flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors",
-        active
-          ? "border-selected bg-muted ring-1 ring-selected"
-          : "border-border hover:bg-muted",
-      )}
-    >
-      <span className="flex items-center gap-1.5 text-sm font-medium">
-        {icon}
-        {title}
+    <label className="group relative flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-4 transition-colors select-none hover:bg-muted has-checked:bg-selected has-checked:text-selected-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2">
+      <input
+        type="radio"
+        name="modo"
+        className="size-6 shrink-0 appearance-none rounded-full border border-current bg-clip-content p-1 outline-none checked:bg-current"
+        {...props}
+      />
+      <span>
+        <span className="block font-semibold">{title}</span>
+        <span className="block text-muted-foreground group-has-checked:text-selected-foreground">
+          {description}
+        </span>
       </span>
-      <span className="text-xs text-muted-foreground">{subtitle}</span>
-    </button>
+    </label>
   );
 }

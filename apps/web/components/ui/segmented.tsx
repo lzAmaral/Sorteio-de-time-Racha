@@ -34,7 +34,7 @@ function Segmented<Value extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="relative flex h-11 min-w-24 flex-1 shrink-0 cursor-pointer items-center justify-center rounded-sm px-4 whitespace-nowrap transition-colors select-none hover:bg-primary-hover has-checked:bg-background has-checked:font-semibold has-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-primary-foreground has-focus-visible:ring-inset has-checked:has-focus-visible:ring-ring"
+            className="relative flex h-11 min-w-max flex-1 shrink-0 cursor-pointer items-center justify-center rounded-sm px-4 whitespace-nowrap transition-colors select-none hover:bg-primary-hover has-checked:bg-background has-checked:font-semibold has-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-primary-foreground has-focus-visible:ring-inset has-checked:has-focus-visible:ring-ring"
           >
             <input
               type="radio"

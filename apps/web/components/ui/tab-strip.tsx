@@ -29,7 +29,7 @@ function TabStrip<Value extends string>({
       <legend className="sr-only">{legend}</legend>
       <div
         ref={strip}
-        className="flex snap-x scroll-px-4 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none]"
+        className="flex snap-x scroll-px-1 overflow-x-auto overscroll-x-contain px-1 [scrollbar-width:none]"
       >
         {options.map((option) => (
           <label

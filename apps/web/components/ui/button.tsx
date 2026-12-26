@@ -6,7 +6,7 @@ import { cn } from "cn"
  * Tamanhos: `lg` (56 px) é a ação da tela; o padrão (48 px) é o resto. `link` e `icon` ocupam
  * 44 px, o mínimo de toque.
  */
-const buttonVariants = cva(
+const variants = cva(
   "group/button relative inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent text-base font-semibold whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:border-muted-foreground disabled:bg-background disabled:text-muted-foreground aria-busy:pointer-events-none aria-busy:before:absolute aria-busy:before:left-2 aria-busy:before:size-3.5 aria-busy:before:animate-spin aria-busy:before:rounded-full aria-busy:before:border-2 aria-busy:before:border-current aria-busy:before:border-r-transparent [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   {
     variants: {
@@ -42,6 +42,9 @@ const buttonVariants = cva(
   }
 )
 
+/** Para dar cara de botão a um link. O `cn` decide quem vale quando duas classes se repetem. */
+const buttonVariants = (props?: Parameters<typeof variants>[0]) => cn(variants(props))
+
 function Button({
   className,
   variant = "default",
@@ -49,14 +52,14 @@ function Button({
   loading = false,
   ...props
 }: ButtonPrimitive.Props &
-  VariantProps<typeof buttonVariants> & {
+  VariantProps<typeof variants> & {
     /** Trava o botão e mostra o giro à esquerda. A largura e o texto não mudam. */
     loading?: boolean
   }) {
   return (
     <ButtonPrimitive
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={buttonVariants({ variant, size, className })}
       {...props}
       {...(loading && {
         disabled: true,

@@ -132,6 +132,8 @@
   }
   html {
     @apply font-sans;
+    /* A barra presa embaixo não pode cobrir o campo que acabou de receber o foco. */
+    scroll-padding-bottom: 7rem;
   }
   strong {
     font-weight: 600;

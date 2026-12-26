@@ -132,6 +132,13 @@ são caminhos descartados.
   livre ou pago.
 - 2026-12-25 — Agenda: uma quadra por vez, trocada no topo — com a letra em 16 px, colunas lado a
   lado cortavam os nomes.
+- 2026-12-25 — Agenda: "Nas outras quadras" resume as que não estão na tela, e os pedidos aparecem
+  todos juntos — trocar de quadra não pode esconder um pedido com prazo.
+- 2026-12-25 — Sorteio: tocar na linha do jogador abre nota, goleiro, reserva e remover — em 360 px
+  não cabem oito alvos de 44 px na mesma linha.
+- 2026-12-25 — Presença: um bloco por vaga, até 15 por fileira — de longe, já se vê quanto falta.
+- 2026-12-25 — Times e nomes saem embaralhados do sorteio — a ordem do algoritmo ia da maior nota
+  para a menor e entregava as notas, que são privadas.
 - 2026-12-22 — Só tema claro no desafio — uso de dia e metade dos estados para desenhar.
 - 2026-12-22 — Agenda: o que pede resposta vem primeiro, o dia embaixo — a tela responde "o que
   falta?" e "tem horário à noite?" sem nenhum toque.
