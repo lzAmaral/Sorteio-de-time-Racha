@@ -46,10 +46,14 @@ export function formatDay(date: string, today: string): string {
   return date === addDays(today, 1) ? "amanhã" : formatDate(date);
 }
 
-/** Do início ao fim, no relógio da quadra: "19h às 20h30". */
+/** De um horário a outro: "18:00" e "23:00" → "18h às 23h". A 0h e a 1h pedem "à". */
+export function formatHours(start: string, end: string): string {
+  return `${formatTime(start)} ${Number(end.split(":")[0]) < 2 ? "à" : "às"} ${formatTime(end)}`;
+}
+
+/** Do início ao fim, no relógio da quadra: "19h às 20h30", "23h à 1h". */
 export function formatTimeRange({ startsAt, endsAt }: Interval, timeZone?: string): string {
-  const [start, end] = [startsAt, endsAt].map((at) => formatTime(utcToLocal(at, timeZone).time));
-  return `${start} às ${end}`;
+  return formatHours(utcToLocal(startsAt, timeZone).time, utcToLocal(endsAt, timeZone).time);
 }
 
 /** "toda quarta", "todo sábado". */

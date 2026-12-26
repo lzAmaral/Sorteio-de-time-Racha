@@ -24,6 +24,8 @@ export type { PhoneCheck } from "./phone";
 export { slugFromName } from "./slug";
 export {
   addDays,
+  agendaRows,
+  agendaSpans,
   availableStarts,
   BLOCK_MINUTES,
   BOOKING_STATUSES,
@@ -42,6 +44,7 @@ export {
   firstName,
   formatDate,
   formatClosing,
+  formatHours,
   formatDay,
   formatLongDate,
   formatTime,
@@ -63,6 +66,7 @@ export {
   pricePlanFromRules,
   priceRulesFromPlan,
   ScheduleError,
+  splitPast,
   summarizePeriods,
   transitionBooking,
   unpricedOpeningHours,
@@ -72,6 +76,8 @@ export {
   weeklyPrices,
 } from "./schedule";
 export type {
+  AgendaRow,
+  AgendaSpan,
   AvailabilityContext,
   AvailableStart,
   BookingStatus,

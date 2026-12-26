@@ -53,10 +53,10 @@ const DAYS = 14;
 export const demoDays = (today: string): string[] =>
   Array.from({ length: DAYS }, (_, i) => addDays(today, i));
 
-/** Dois jogos por noite, que mudam de um dia para o outro. Sobram horários para escolher. */
+/** Dois jogos por noite, que mudam de um dia para o outro. O primeiro horário fica livre: é o convite. */
 const GAMES = [
   [
-    { time: "17:00", minutes: 60, name: "Escolinha", origin: "fixo" },
+    { time: "19:00", minutes: 60, name: "Escolinha", origin: "fixo" },
     { time: "20:00", minutes: 60, name: "Racha dos Primos", origin: "fixo" },
   ],
   [

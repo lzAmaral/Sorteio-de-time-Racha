@@ -32,7 +32,7 @@ describe("freeHoursMessage", () => {
 
   it("junta os horários seguidos e passa da meia-noite", () => {
     expect(message([[between("2026-12-25 20:00", "2026-12-25 21:30")]])).toBe(
-      `*Horários livres hoje, sex., 25/12*\nArena Teste\n\n18h às 20h\n21h30 às 1h\n\nReserve pelo link:\n${URL}`,
+      `*Horários livres hoje, sex., 25/12*\nArena Teste\n\n18h às 20h\n21h30 à 1h\n\nReserve pelo link:\n${URL}`,
     );
   });
 
@@ -40,7 +40,7 @@ describe("freeHoursMessage", () => {
     const full = [between("2026-12-25 18:00", "2026-12-26 01:00")];
     const text = message([[between("2026-12-25 19:00", "2026-12-25 23:00")], full, []], "2026-12-24");
     expect(text).toContain("*Horários livres sex., 25/12*");
-    expect(text).toContain("Quadra 1: 18h às 19h, 23h às 1h\nQuadra 3: 18h às 1h\n");
+    expect(text).toContain("Quadra 1: 18h às 19h, 23h à 1h\nQuadra 3: 18h à 1h\n");
     expect(text).not.toContain("Quadra 2");
   });
 
@@ -70,7 +70,7 @@ describe("bookingMessage", () => {
 
   it("diz o que aconteceu, quando e onde, com o link no fim", () => {
     expect(bookingMessage({ ...input, status: "confirmada" })).toBe(
-      "Oi, Tiago. Sua reserva está confirmada:\nsex., 25/12, 23h30 às 1h, Quadra 1, Arena Teste.\n\n" +
+      "Oi, Tiago. Sua reserva está confirmada:\nsex., 25/12, 23h30 à 1h, Quadra 1, Arena Teste.\n\n" +
         "Os detalhes estão aqui:\nhttps://exemplo.com/reserva/abc",
     );
   });

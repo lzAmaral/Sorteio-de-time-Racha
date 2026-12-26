@@ -1,14 +1,10 @@
-import type { DayPeriod, PeriodSummary } from "@racha/core";
 import { addDays, formatDate } from "@racha/core";
-import { cn } from "cn";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WINDOW_DAYS } from "./data";
+import { capitalized, longDay } from "./model";
 
 export type View = "dia" | "semana";
-
-/** "22/12", sem o dia da semana. */
-const shortDate = (date: string) => formatDate(date).split(", ")[1]!;
 
 /** Trocar de dia com um toque, voltar para hoje e abrir a semana. */
 export function DayNav({
@@ -29,33 +25,31 @@ export function DayNav({
 }) {
   const isWeek = view === "semana";
   const step = isWeek ? WINDOW_DAYS : 1;
-  const label = isWeek
-    ? `${shortDate(firstDay)} a ${shortDate(addDays(firstDay, WINDOW_DAYS - 1))}`
-    : date === today
-      ? `Hoje, ${shortDate(date)}`
-      : formatDate(date);
   const isToday = isWeek ? firstDay === today : date === today;
 
   return (
-    <div className="-mx-2 flex items-center">
+    <div className="-ml-3 flex items-center">
       <Button
         size="icon"
         variant="ghost"
         aria-label={isWeek ? "Semana anterior" : "Dia anterior"}
         onClick={() => onDate(addDays(isWeek ? firstDay : date, -step))}
       >
-        <ChevronLeft className="size-5" />
+        <ChevronLeft />
       </Button>
       <div className="relative min-w-0">
-        <h2
-          aria-live="polite"
-          className={cn(
-            "flex h-11 items-center gap-0.5 text-lg font-semibold whitespace-nowrap tabular-nums first-letter:uppercase",
-            isWeek && "px-1",
+        <h2 aria-live="polite" className="type-title flex h-11 items-center gap-1 whitespace-nowrap">
+          {isWeek ? (
+            <span className="truncate">
+              <span className="sr-only">Semana de </span>
+              {weekRange(firstDay)}
+            </span>
+          ) : (
+            <>
+              <span className="truncate">{isToday ? longDay(date, today) : capitalized(formatDate(date))}</span>
+              <ChevronDown aria-hidden="true" className="size-5 shrink-0" />
+            </>
           )}
-        >
-          <span className="first-letter:uppercase">{label}</span>
-          {!isWeek && <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
         </h2>
         {!isWeek && (
           // O calendário do próprio celular, por cima do nome do dia.
@@ -75,20 +69,29 @@ export function DayNav({
         aria-label={isWeek ? "Próxima semana" : "Próximo dia"}
         onClick={() => onDate(addDays(isWeek ? firstDay : date, step))}
       >
-        <ChevronRight className="size-5" />
+        <ChevronRight />
       </Button>
-      <div className="ml-auto flex items-center">
+      <div className="ml-auto flex shrink-0 items-center gap-4">
         {!isToday && (
-          <Button variant="ghost" className="px-2 text-link" onClick={() => onDate(today)}>
+          <Button variant="link" className="min-w-11" onClick={() => onDate(today)}>
             Hoje
           </Button>
         )}
-        <Button variant="ghost" className="px-2 text-link" onClick={() => onView(isWeek ? "dia" : "semana")}>
+        <Button variant="link" onClick={() => onView(isWeek ? "dia" : "semana")}>
           {isWeek ? "Ver dia" : "Semana"}
         </Button>
       </div>
     </div>
   );
+}
+
+/** "21 a 27/12" ou, virando o mês, "28/12 a 03/01". */
+function weekRange(firstDay: string): string {
+  const [first, last] = [firstDay, addDays(firstDay, WINDOW_DAYS - 1)].map(
+    (date) => formatDate(date).split(", ")[1]!,
+  ) as [string, string];
+  const isSameMonth = first.slice(3) === last.slice(3);
+  return `${isSameMonth ? first.slice(0, 2) : first} a ${last}`;
 }
 
 /** No computador, clicar no texto da data não abre o calendário sozinho. */
@@ -98,45 +101,4 @@ function openPicker(input: HTMLInputElement) {
   } catch {
     // Navegador antigo: o campo ainda aceita a data digitada.
   }
-}
-
-export const PERIOD_NAME: Record<DayPeriod, string> = {
-  manha: "Manhã",
-  tarde: "Tarde",
-  noite: "Noite",
-};
-
-export const freeLabel = (free: number) =>
-  free === 0 ? "Lotada" : free === 1 ? "1 livre" : `${free} livres`;
-
-/** A resposta de "tem horário hoje à noite?", somando as quadras. Tocar leva até lá. */
-export function PeriodBar({
-  periods,
-  onPick,
-}: {
-  periods: readonly PeriodSummary[];
-  onPick: (period: PeriodSummary) => void;
-}) {
-  return (
-    <ul className="flex gap-2">
-      {periods.map((summary) => (
-        <li key={summary.period} className="min-w-0 flex-1">
-          <button
-            type="button"
-            disabled={summary.firstFreeAt === null}
-            onClick={() => onPick(summary)}
-            className={cn(
-              "flex min-h-12 w-full items-center justify-center gap-x-2 rounded-lg border px-2 py-1 leading-tight transition-colors outline-none hover:border-input focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:border-transparent disabled:bg-muted",
-              periods.length > 1 && "flex-col",
-            )}
-          >
-            <span className="text-sm text-muted-foreground">{PERIOD_NAME[summary.period]}</span>
-            <span className={cn("tabular-nums", summary.free > 0 && "font-semibold")}>
-              {freeLabel(summary.free)}
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
 }

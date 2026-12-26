@@ -39,19 +39,20 @@ function Unsent({
   const { day, hours } = whenOf(arena, booking, today);
   const isRequest = to === "recusada";
   return (
-    <Alert variant="destructive">
+    <Alert
+      variant="destructive"
+      title={`${isRequest ? "O pedido" : "A reserva"} de ${firstName(booking.customerName)} ainda não foi ${
+        isRequest ? "recusado" : "cancelada"
+      }`}
+    >
       <p>
-        <strong className="font-semibold">
-          {isRequest ? "O pedido" : "A reserva"} de {firstName(booking.customerName)} ainda não foi{" "}
-          {isRequest ? "recusado" : "cancelada"}.
-        </strong>{" "}
         {capitalized(day)}, {hours}. {error ? messageOf(error) : "O envio não terminou."}
       </p>
-      <div className="mt-2.5 flex gap-2">
-        <Button variant="outline" className="flex-1 text-foreground" onClick={() => void sendRelease(bookingId)}>
+      <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <Button variant="outline" onClick={() => void sendRelease(bookingId)}>
           {isRequest ? "Recusar agora" : "Cancelar agora"}
         </Button>
-        <Button variant="ghost" className="text-foreground" onClick={() => forgetRelease(bookingId)}>
+        <Button variant="link" onClick={() => forgetRelease(bookingId)}>
           Manter
         </Button>
       </div>
