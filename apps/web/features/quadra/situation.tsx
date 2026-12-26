@@ -15,7 +15,7 @@ export function Situation({ arena }: { arena: Arena }) {
   const status = statusOf(arena);
   return (
     <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
-      {status === "draft" && <Badge variant="secondary">Rascunho</Badge>}
+      {status === "draft" && <Badge variant="neutral">Rascunho</Badge>}
       {status === "live" && (
         <Badge variant="success">
           <Check /> No ar

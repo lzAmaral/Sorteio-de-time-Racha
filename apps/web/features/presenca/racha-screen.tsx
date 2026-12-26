@@ -315,7 +315,7 @@ function Names({ players, ownId }: { players: Racha["confirmed"]; ownId?: string
             {id === ownId && <span className="font-normal text-muted-foreground"> (você)</span>}
           </span>
           {goalkeeper && (
-            <Badge variant="outline">
+            <Badge variant="neutral">
               <Hand /> goleiro
             </Badge>
           )}

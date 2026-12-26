@@ -3,12 +3,13 @@ import {
   addDays,
   availableStarts,
   bookingPriceCents,
+  courtDay,
   localToUtc,
   occupiesCourt,
   weekdayOf,
 } from "@racha/core";
 import type { Weekday } from "@racha/core";
-import type { BookingChoice, Start } from "@/features/quadra/arena-page";
+import type { BookingChoice, OpenDay, Start } from "@/features/quadra/arena-page";
 
 /*
  * A quadra da demonstração. Tudo aqui é inventado, e a tela diz isso o tempo todo. As regras
@@ -129,6 +130,13 @@ export function demoStarts(
     minLeadMinutes: DEMO_ARENA.minLeadMinutes,
   }).map((start) => ({ ...start, priceCents: priceOf(start.startsAt, durationMinutes) }));
 }
+
+/** O dia como a API devolveria. */
+export const demoDay = (date: string, bookings: readonly Booking[], now: number): OpenDay => ({
+  open: courtDay({ openingHours: DEMO_ARENA.courts[0]!.openingHours, busy: [], date }).open,
+  starts: demoStarts({ date, durationMinutes: 60 }, bookings, now),
+  bookableFrom: now + DEMO_ARENA.minLeadMinutes * 60_000,
+});
 
 /** Hoje, se ainda dá para escolher; tarde da noite, amanhã. */
 export const firstDemoDay = (bookings: readonly Booking[], today: string, now: number): string =>

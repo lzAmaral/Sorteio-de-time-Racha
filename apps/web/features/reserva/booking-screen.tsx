@@ -267,7 +267,7 @@ function NotifyArena({ booking }: { booking: BookingByLink }) {
           setNotified(true);
         }}
         className={cn(
-          buttonVariants({ variant: isNotified ? "outline" : "whatsapp", size: "lg" }),
+          buttonVariants({ variant: isNotified ? "outline" : "default", size: "lg" }),
         )}
       >
         <MessageCircle /> {isNotified ? "Avisar de novo" : "Avisar no WhatsApp"}
@@ -319,7 +319,7 @@ function NextStep({ booking }: { booking: BookingByLink }) {
         )}
         target="_blank"
         rel="noopener noreferrer"
-        className={cn(buttonVariants({ variant: paid ? "whatsapp" : "outline", size: "lg" }))}
+        className={cn(buttonVariants({ variant: paid ? "default" : "outline", size: "lg" }))}
       >
         <MessageCircle /> Falar com a quadra
       </a>

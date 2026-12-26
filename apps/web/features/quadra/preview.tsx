@@ -5,6 +5,7 @@ import {
   addDays,
   availableStarts,
   bookingPriceCents,
+  courtDay,
   unpricedOpeningHours,
   utcToLocal,
 } from "@racha/core";
@@ -16,8 +17,8 @@ import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { api, isApiError, messageOf } from "@/lib/api";
-import { ArenaPage, BookingSummary } from "./arena-page";
-import type { BookingChoice, Start } from "./arena-page";
+import { ArenaPage, BookingSummary, fittingDuration, NoSlots } from "./arena-page";
+import type { BookingChoice, Duration, OpenDay, Start } from "./arena-page";
 import { PanelGate, usePanel } from "./panel";
 import { Published } from "./published";
 import { pendingSteps } from "./steps";
@@ -53,10 +54,15 @@ function Preview({ arena }: { arena: Arena }) {
     const courtId = arena.courts[0]!.id;
     const first = { courtId, durationMinutes: 60 as const, startsAt: null };
     // Hoje pode estar fechada ou já ter acabado.
-    const date = days.find((date) => startsFor(arena, { ...first, date }, now).length > 0);
+    const date = days.find((date) => dayFor(arena, { courtId, date }, now).starts.length > 0);
     return { ...first, date: date ?? today };
   });
-  const starts = useMemo(() => startsFor(arena, choice, now), [arena, choice, now]);
+  const day = useMemo(() => dayFor(arena, choice, now), [arena, choice, now]);
+  const minutes = fittingDuration(choice, day);
+  const start =
+    minutes === null
+      ? undefined
+      : startsFor(arena, choice, minutes, now).find(({ startsAt }) => startsAt === choice.startsAt);
   const [isPublished, setPublished] = useState(false);
 
   if (isPublished) return <Published arena={arena} />;
@@ -74,21 +80,21 @@ function Preview({ arena }: { arena: Arena }) {
           {arena.publishedAt === null ? "Prévia: só você está vendo" : "Prévia, sem as reservas feitas"}
         </p>
       </div>
-      <main className="flex-1 pt-5 pb-8">
+      <main className="flex-1">
         <ArenaPage
           arena={arena}
           today={today}
           days={days}
           choice={choice}
           onChange={(change) => setChoice((current) => ({ ...current, startsAt: null, ...change }))}
-          starts={starts}
-          emptyMessage={emptyMessage(arena, choice)}
+          day={day}
+          empty={<NoSlots title={emptyTitle(arena, choice)} />}
         />
       </main>
       <PublishBar
         arena={arena}
         today={today}
-        start={starts.find(({ startsAt }) => startsAt === choice.startsAt)}
+        start={start}
         onPublished={() => setPublished(true)}
       />
     </>
@@ -163,10 +169,29 @@ function PublishBar({
   );
 }
 
-/** Inícios livres com preço, pelas mesmas regras do servidor. Ainda não há reserva nenhuma. */
-function startsFor(arena: Arena, choice: Omit<BookingChoice, "startsAt">, now: number): Start[] {
-  const { date, courtId, durationMinutes } = choice;
-  const court = arena.courts.find(({ id }) => id === courtId) ?? arena.courts[0]!;
+type CourtAndDate = Pick<BookingChoice, "date" | "courtId">;
+
+const courtOf = (arena: Arena, { courtId }: Pick<BookingChoice, "courtId">) =>
+  arena.courts.find(({ id }) => id === courtId) ?? arena.courts[0]!;
+
+/** O dia como a API devolveria, sem nenhuma reserva. */
+function dayFor(arena: Arena, choice: CourtAndDate, now: number): OpenDay {
+  const { openingHours } = courtOf(arena, choice);
+  return {
+    open: courtDay({ openingHours, busy: [], date: choice.date }).open,
+    starts: startsFor(arena, choice, 60, now),
+    bookableFrom: now + arena.minLeadMinutes * 60_000,
+  };
+}
+
+/** Inícios livres com preço, pelas mesmas regras do servidor. */
+function startsFor(
+  arena: Arena,
+  { date, courtId }: CourtAndDate,
+  durationMinutes: Duration,
+  now: number,
+): Start[] {
+  const court = courtOf(arena, { courtId });
   // Sem preço completo, o servidor recusaria a reserva.
   if (unpricedOpeningHours(court.openingHours, court.priceRules).length > 0) return [];
   return availableStarts({
@@ -186,9 +211,9 @@ function startsFor(arena: Arena, choice: Omit<BookingChoice, "startsAt">, now: n
   }));
 }
 
-function emptyMessage(arena: Arena, { courtId }: BookingChoice): string {
-  const court = arena.courts.find(({ id }) => id === courtId);
-  return court && unpricedOpeningHours(court.openingHours, court.priceRules).length > 0
-    ? "Os horários aparecem depois que você informar o preço."
-    : "Nenhum horário livre neste dia.";
+function emptyTitle(arena: Arena, choice: BookingChoice): string {
+  const court = courtOf(arena, choice);
+  return unpricedOpeningHours(court.openingHours, court.priceRules).length > 0
+    ? "Os horários aparecem depois que você informar o preço"
+    : "Nenhum horário livre neste dia";
 }

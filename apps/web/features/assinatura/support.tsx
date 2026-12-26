@@ -29,7 +29,7 @@ export function Support({
       target="_blank"
       rel="noopener"
       className={cn(
-        buttonVariants({ variant: isMain ? "whatsapp" : "outline", size: "lg" }),
+        buttonVariants({ variant: isMain ? "default" : "outline", size: "lg" }),
         "w-full",
       )}
     >

@@ -36,9 +36,8 @@ const TIMES = [
 
 const VARIANTS = [
   { variant: "default", label: "Pedir reserva" },
-  { variant: "whatsapp", label: "Avisar a quadra" },
+  { variant: "default", label: "Avisar a quadra" },
   { variant: "outline", label: "Copiar código" },
-  { variant: "secondary", label: "Ver regras" },
   { variant: "ghost", label: "Voltar" },
   { variant: "destructive", label: "Recusar" },
 ] as const;
@@ -110,10 +109,10 @@ export function GuideDemos() {
             {sending ? "Enviando pedido…" : "Toque para ver o envio"}
           </Button>
           <div className="flex items-center gap-4">
-            <Button size="sm" variant="outline">
+            <Button variant="outline">
               Pequeno
             </Button>
-            <Button size="icon-sm" variant="outline" aria-label="Copiar">
+            <Button size="icon" variant="outline" aria-label="Copiar">
               <Copy />
             </Button>
             <Button size="icon" variant="ghost" aria-label="Fechar">
@@ -140,8 +139,8 @@ export function GuideDemos() {
           <Badge variant="destructive">
             <X /> Recusada
           </Badge>
-          <Badge variant="outline">Horário fixo</Badge>
-          <Badge variant="secondary">Expirada</Badge>
+          <Badge variant="neutral">Horário fixo</Badge>
+          <Badge variant="neutral">Expirada</Badge>
         </div>
       </Section>
 

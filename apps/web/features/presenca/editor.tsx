@@ -203,7 +203,7 @@ function Names({
                 {isOwn && <span className="text-muted-foreground"> (você)</span>}
               </span>
               {goalkeeper && (
-                <Badge variant="outline">
+                <Badge variant="neutral">
                   <Hand /> goleiro
                 </Badge>
               )}

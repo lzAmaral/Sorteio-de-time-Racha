@@ -1,55 +1,54 @@
-import { mergeProps } from "@base-ui/react/merge-props"
-import { useRender } from "@base-ui/react/use-render"
+import type * as React from "react"
+import { CheckIcon, ClockIcon, TriangleAlertIcon } from "lucide-react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
 const badgeVariants = cva(
-  "group/badge inline-flex h-6 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border border-transparent px-2 py-0.5 text-[13px] font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&>svg]:pointer-events-none [&>svg]:size-3!",
+  "inline-flex w-fit shrink-0 items-center gap-2 font-semibold whitespace-nowrap",
   {
     variants: {
       variant: {
-        default: "bg-selected text-selected-foreground",
         /** Livre, confirmado, pago. */
         success: "bg-success-bg text-success",
-        /** Esperando resposta. Use com o ícone de relógio. */
+        /** Esperando alguém fazer algo, com prazo. */
         pending: "bg-pending-bg text-pending",
-        secondary:
-          "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
-        destructive:
-          "bg-destructive-bg text-destructive",
-        outline:
-          "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
-        ghost:
-          "hover:bg-muted hover:text-muted-foreground",
-        link: "text-link underline-offset-4 hover:underline",
+        /** Venceu, foi recusado, deu errado. */
+        destructive: "bg-destructive-bg text-destructive",
+        /** Informação que não é situação: "horário fixo". */
+        neutral: "bg-muted text-foreground",
+      },
+      size: {
+        /** No alto da tela: é a primeira coisa a ler. */
+        default: "rounded-sm px-3 py-2",
+        /** Dentro de uma linha. */
+        sm: "gap-1.5 rounded-sm px-2 py-1",
       },
     },
-    defaultVariants: {
-      variant: "default",
-    },
+    defaultVariants: { variant: "neutral", size: "default" },
   }
 )
 
-function Badge({
-  className,
-  variant = "default",
-  render,
-  ...props
-}: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
-  return useRender({
-    defaultTagName: "span",
-    props: mergeProps<"span">(
-      {
-        className: cn(badgeVariants({ variant }), className),
-      },
-      props
-    ),
-    render,
-    state: {
-      slot: "badge",
-      variant,
-    },
-  })
+const ICONS = {
+  success: CheckIcon,
+  pending: ClockIcon,
+  destructive: TriangleAlertIcon,
 }
 
-export { Badge, badgeVariants }
+/** Situação, sempre com palavra e ícone. O ícone já vem com a variante. */
+function Badge({
+  className,
+  variant = "neutral",
+  size,
+  children,
+  ...props
+}: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
+  const Icon = variant && variant !== "neutral" ? ICONS[variant] : null
+  return (
+    <span data-slot="badge" className={cn(badgeVariants({ variant, size }), className)} {...props}>
+      {Icon && <Icon aria-hidden="true" className="size-5 shrink-0" />}
+      {children}
+    </span>
+  )
+}
+
+export { Badge }

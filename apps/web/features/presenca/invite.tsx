@@ -69,7 +69,7 @@ export function Invite({
             href={inviteUrl(booking, rachaToken)}
             target="_blank"
             rel="noopener noreferrer"
-            className={cn(buttonVariants({ variant: isMain ? "whatsapp" : "outline", size: "lg" }))}
+            className={cn(buttonVariants({ variant: isMain ? "default" : "outline", size: "lg" }))}
           >
             <MessageCircle /> Mandar a lista no grupo
           </a>

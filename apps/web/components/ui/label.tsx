@@ -8,7 +8,7 @@ function Label({ className, ...props }: React.ComponentProps<"label">) {
     <label
       data-slot="label"
       className={cn(
-        "flex items-center gap-2 text-base leading-snug font-medium select-none peer-disabled:cursor-not-allowed peer-disabled:text-muted-foreground",
+        "flex items-center gap-2 leading-6 font-semibold select-none peer-disabled:cursor-not-allowed peer-disabled:text-muted-foreground",
         className
       )}
       {...props}

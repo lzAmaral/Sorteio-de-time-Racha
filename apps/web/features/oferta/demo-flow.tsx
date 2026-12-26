@@ -10,11 +10,12 @@ import { DayTimeline } from "@/features/agenda/day-timeline";
 import { capitalized, columnsOf, courtName, timeLeft, whenOf } from "@/features/agenda/model";
 import { PendingList } from "@/features/agenda/pending-list";
 import { floorHour } from "@/features/agenda/scale";
-import { ArenaPage, BookingSummary } from "@/features/quadra/arena-page";
+import { ArenaPage, BookingSummary, fittingDuration } from "@/features/quadra/arena-page";
 import type { BookingChoice, Start } from "@/features/quadra/arena-page";
 import {
   DEMO_ARENA,
   DEMO_COURT_ID,
+  demoDay,
   demoDays,
   demoGames,
   demoRequest,
@@ -154,18 +155,24 @@ function Client({
   onChange: (change: Partial<BookingChoice>) => void;
   onAsk: (start: Start) => void;
 }) {
-  const starts = demoStarts(choice, bookings, now);
-  const start = starts.find(({ startsAt }) => startsAt === choice.startsAt);
+  const day = demoDay(choice.date, bookings, now);
+  const durationMinutes = fittingDuration(choice, day);
+  const start =
+    durationMinutes === null
+      ? undefined
+      : demoStarts({ ...choice, durationMinutes }, bookings, now).find(
+          ({ startsAt }) => startsAt === choice.startsAt,
+        );
   return (
     <>
-      <div className="pt-5 pb-6">
+      <div>
         <ArenaPage
           arena={DEMO_ARENA}
           today={today}
           days={demoDays(today)}
           choice={choice}
           onChange={onChange}
-          starts={starts}
+          day={day}
           titleAs="h3"
         />
       </div>
@@ -174,7 +181,7 @@ function Client({
           <BookingSummary start={start} today={today} />
         </div>
         <Button size="lg" disabled={!start} onClick={() => start && onAsk(start)}>
-          Pedir horário
+          Reservar
         </Button>
       </ActionBar>
     </>
@@ -279,7 +286,7 @@ function Detail({
             <Check /> Confirmada
           </Badge>
         )}
-        {booking.origin === "fixo" && <Badge variant="outline">Horário fixo</Badge>}
+        {booking.origin === "fixo" && <Badge variant="neutral">Horário fixo</Badge>}
       </div>
       <div className="mt-3 flex items-baseline justify-between gap-3">
         <p className="min-w-0 text-lg leading-snug font-medium tabular-nums">

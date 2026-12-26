@@ -1,15 +1,23 @@
 "use client";
 
-import type { PublicArena } from "@racha/contracts";
-import { formatDate, formatTime, utcToLocal } from "@racha/core";
+import type { Availability, PublicArena } from "@racha/contracts";
+import { formatDate, formatLongDate, formatTime, utcToLocal } from "@racha/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { ArenaHeader, ArenaPage, BookingSummary, DURATIONS } from "@/features/quadra/arena-page";
-import type { BookingChoice, Duration, Start } from "@/features/quadra/arena-page";
-import { formatMinutes } from "@/features/quadra/format";
+import { SlotRow } from "@/components/ui/slot-row";
+import {
+  ArenaHeader,
+  ArenaPage,
+  BookingSummary,
+  countFree,
+  DURATIONS,
+  fittingDuration,
+  NoSlots,
+} from "@/features/quadra/arena-page";
+import type { BookingChoice, OpenDay, Start } from "@/features/quadra/arena-page";
 import { api, isApiError, messageOf } from "@/lib/api";
 import type { ApiError } from "@/lib/api";
 import { SITE_NAME } from "@/lib/site";
@@ -57,23 +65,18 @@ function Arena({ slug, params }: { slug: string; params: URLSearchParams }) {
     DURATIONS.find((minutes) => String(minutes) === params.get("duracao")) ?? 60;
 
   // Depois da meia-noite, os horários da noite em curso são de ontem.
-  const night = useDay(slug, ongoingNight < today ? ongoingNight : null, durationMinutes);
+  const night = useDay(slug, ongoingNight < today ? ongoingNight : null);
   const firstDay = night.data && hasStarts(night.data) ? ongoingNight : today;
   const days = useMemo(() => bookableDays(firstDay), [firstDay]);
 
   // Sem dia no endereço, abre hoje ou, se hoje não tem mais nada, no próximo com horário.
   const asked = days.find((day) => day === params.get("dia"));
-  const current = useDay(slug, asked ?? today, durationMinutes);
+  const current = useDay(slug, asked ?? today);
   const isTodayOver = !asked && !!current.data && !hasStarts(current.data);
   const accepts = arena.data?.acceptingBookings ?? true;
-  const firstOpen = useNextOpenDay(
-    slug,
-    isTodayOver && accepts ? today : null,
-    durationMinutes,
-    null,
-  );
+  const firstOpen = useNextOpenDay(slug, isTodayOver && accepts ? today : null, null);
   const date = asked ?? firstOpen.data ?? today;
-  const day = useDay(slug, date, durationMinutes);
+  const day = useDay(slug, date);
   usePrefetchNextDay(slug, accepts ? day.data : undefined);
 
   const courts = arena.data?.courts ?? [];
@@ -82,16 +85,24 @@ function Arena({ slug, params }: { slug: string; params: URLSearchParams }) {
     courts.find(({ id }) => day.data && hasStarts(day.data, id)) ??
     courts[0];
   const isSearching = isTodayOver && firstOpen.data === undefined && !firstOpen.error;
-  const starts =
-    (!isSearching && day.data?.courts.find(({ courtId }) => courtId === court?.id)?.starts) || null;
-  const start = starts?.find((start) => start.startsAt === startsAt);
+  const openDay = (!isSearching && dayAt(day.data, court?.id)) || null;
+
+  // O preço depende da duração. O da próxima meia hora já fica pronto, para o "+" não esperar.
+  const minutes = fittingDuration({ startsAt, durationMinutes }, openDay);
+  const next = minutes && DURATIONS[DURATIONS.indexOf(minutes) + 1];
+  const priced = useDay(slug, minutes ? date : null, minutes ?? 60);
+  useDay(slug, next ? date : null, next || 60);
+  const start = priced.data?.courts
+    .find(({ courtId }) => courtId === court?.id)
+    ?.starts.find((start) => start.startsAt === startsAt);
 
   const nextOpen = useNextOpenDay(
     slug,
-    asked && accepts && court && starts?.length === 0 ? date : null,
-    durationMinutes,
+    asked && accepts && court && openDay?.starts.length === 0 ? date : null,
     court?.id ?? null,
   );
+  const nextDate = asked ? nextOpen.data : firstOpen.data;
+  const nextDay = useDay(slug, nextDate ?? null);
 
   const isRequesting = params.get("etapa") === "pedido";
   const request = useMemo(() => (isRequesting ? pendingRequest(slug) : null), [isRequesting, slug]);
@@ -118,15 +129,14 @@ function Arena({ slug, params }: { slug: string; params: URLSearchParams }) {
       <ArenaSkeleton />
     );
   }
-  const bookings = <SavedBookings bookings={savedBookings(slug)} />;
+  const saved = <SavedBookings bookings={savedBookings(slug)} />;
   if (!arena.data.acceptingBookings || !court) {
     return (
-      <main className="flex-1 pt-5 pb-8">
-        {bookings}
+      <main className="flex-1 pb-8">
         <ArenaHeader arena={arena.data} />
-        <Alert className="mt-6">
-          Esta quadra não está recebendo pedidos pela página agora. Para reservar, fale direto com
-          ela.
+        {saved}
+        <Alert className="mt-6" title="A página não está recebendo reservas agora">
+          Para reservar, fale direto com a quadra.
         </Alert>
       </main>
     );
@@ -142,13 +152,19 @@ function Arena({ slug, params }: { slug: string; params: URLSearchParams }) {
       quadra: courts.length > 1 ? next.courtId : null,
       duracao: next.durationMinutes === 60 ? null : String(next.durationMinutes),
     });
-    // Outra quadra ou duração mantém a hora, se ela também estiver livre.
+    // Outra quadra mantém a hora, se ela também estiver livre.
     if (startsAt || changes.date) setStartsAt(startsAt ?? null);
     setRefusal(undefined);
   }
 
   function openRequest(start: Start) {
-    saveRequest({ slug, courtId: court!.id, courtName: court!.name, durationMinutes, start });
+    saveRequest({
+      slug,
+      courtId: court!.id,
+      courtName: court!.name,
+      durationMinutes: minutes!,
+      start,
+    });
     setRefusal(undefined);
     hasPushed.current = true;
     changeSearch({ etapa: "pedido" }, "push");
@@ -185,32 +201,36 @@ function Arena({ slug, params }: { slug: string; params: URLSearchParams }) {
   }
 
   const otherCourt = courts.find(({ id }) => day.data && hasStarts(day.data, id));
+  const failed = !openDay && !!day.error;
   return (
     <>
-      <main className="flex-1 pt-5 pb-8">
-        {bookings}
+      <main className="flex-1">
         <ArenaPage
           arena={arena.data}
           today={today}
           days={days}
           choice={choice}
           onChange={change}
-          starts={starts ?? (day.error ? [] : null)}
-          emptyMessage={
-            starts ? (
-              <NoStarts
-                durationMinutes={durationMinutes}
-                courtName={courts.length > 1 ? court.name : undefined}
-                otherCourt={otherCourt}
-                nextDate={asked ? nextOpen.data : firstOpen.data}
-                isSearching={nextOpen.isLoading}
-                onChange={change}
-              />
-            ) : (
+          day={failed ? NOTHING : openDay}
+          saved={saved}
+          empty={
+            failed ? (
               <NotLoaded
                 error={day.error}
                 isLoading={day.isValidating}
                 onRetry={() => void day.mutate()}
+              />
+            ) : (
+              <NoStarts
+                date={date}
+                today={today}
+                isClosed={openDay?.open.length === 0}
+                courtName={courts.length > 1 ? court.name : undefined}
+                otherCourt={otherCourt && { ...otherCourt, free: freeAt(day.data, otherCourt.id) }}
+                nextDate={nextDate}
+                nextFree={freeAt(nextDay.data, asked ? court.id : undefined)}
+                isSearching={nextOpen.isLoading}
+                onChange={change}
               />
             )
           }
@@ -220,9 +240,7 @@ function Arena({ slug, params }: { slug: string; params: URLSearchParams }) {
             ) : (
               isTodayOver &&
               firstOpen.data && (
-                <p className="-mb-2">
-                  Hoje não tem mais horário livre. Estes são de {dayInText(firstOpen.data)}.
-                </p>
+                <p>Hoje não tem mais horário livre. Estes são de {dayInText(firstOpen.data)}.</p>
               )
             )
           }
@@ -231,22 +249,44 @@ function Arena({ slug, params }: { slug: string; params: URLSearchParams }) {
       <ActionBar>
         <div className="min-w-0 flex-1" aria-live="polite">
           {startsAt !== null && !start ? (
-            <p className="leading-tight text-muted-foreground">
-              {starts
+            <p className="text-muted-foreground">
+              {openDay && !minutes
                 ? `${formatTime(utcToLocal(startsAt).time)} não está livre. Escolha outro.`
                 : "Conferindo o horário…"}
             </p>
           ) : (
-            <BookingSummary start={start} today={today} />
+            <BookingSummary
+              start={start}
+              today={today}
+              courtName={courts.length > 1 ? court.name : undefined}
+            />
           )}
         </div>
         <Button size="lg" disabled={!start} onClick={() => start && openRequest(start)}>
-          Continuar
+          Reservar
         </Button>
       </ActionBar>
     </>
   );
 }
+
+const NOTHING: OpenDay = { open: [], starts: [], bookableFrom: 0 };
+
+/** A quadra dentro da resposta do dia. */
+function dayAt(day: Availability | undefined, courtId: string | undefined): OpenDay | null {
+  const court = day?.courts.find((court) => court.courtId === courtId);
+  return court ? { ...court, bookableFrom: day!.bookableFrom } : null;
+}
+
+/** Quantos horários livres o dia tem, em uma quadra ou na que tiver mais. */
+const freeAt = (day: Availability | undefined, courtId?: string): number | undefined =>
+  day &&
+  Math.max(
+    ...(courtId ? [courtId] : day.courts.map(({ courtId }) => courtId)).map((id) => {
+      const court = dayAt(day, id);
+      return court ? countFree(court) : 0;
+    }),
+  );
 
 /** "amanhã, qua., 23/12" ou "sex., 25/12". */
 function dayInText(date: string): string {
@@ -256,52 +296,67 @@ function dayInText(date: string): string {
 
 /** Dia sem horário nunca é o fim do caminho: mostra o que está livre mais perto. */
 function NoStarts({
-  durationMinutes,
+  date,
+  today,
+  isClosed,
   courtName,
   otherCourt,
   nextDate,
+  nextFree,
   isSearching,
   onChange,
 }: {
-  durationMinutes: Duration;
+  date: string;
+  today: string;
+  /** Não abre nesse dia, que é diferente de estar cheia. */
+  isClosed: boolean;
   /** Só quando a página tem mais de uma quadra. */
   courtName?: string;
   /** Outra quadra com horário no mesmo dia. */
-  otherCourt?: { id: string; name: string };
+  otherCourt?: { id: string; name: string; free?: number };
   nextDate: string | null | undefined;
+  nextFree?: number;
   isSearching: boolean;
   onChange: (change: Partial<BookingChoice>) => void;
 }) {
-  const length = durationMinutes === 60 ? "" : ` de ${formatMinutes(durationMinutes)}`;
+  const weekday = date === today ? "hoje" : formatLongDate(date).split(",")[0]!;
+  const title = isClosed
+    ? `${courtName ?? "A quadra"} não abre ${weekday}`
+    : `Sem horário livre ${weekday}${courtName ? ` na ${courtName}` : ""}`;
   return (
-    <div className="grid justify-items-center gap-3">
-      <p>
-        Nenhum horário livre{length} neste dia{courtName && ` na ${courtName}`}.
-      </p>
-      {otherCourt && (
-        <Button
-          variant="outline"
-          className="h-auto min-h-11 max-w-full py-2 whitespace-normal text-foreground"
-          onClick={() => onChange({ courtId: otherCourt.id })}
-        >
-          Ver {otherCourt.name}
-        </Button>
+    <NoSlots title={title}>
+      {(otherCourt || nextDate || isSearching) && (
+        <p className="text-muted-foreground">O mais perto que tem:</p>
       )}
-      {/* O lugar do botão já fica guardado, para a tela não pular quando a busca termina. */}
-      {(isSearching || nextDate) && (
-        <Button
-          variant="outline"
-          className="text-foreground"
-          loading={isSearching}
-          onClick={() => nextDate && onChange({ date: nextDate })}
-        >
-          {nextDate ? `Ver ${dayInText(nextDate)}` : "Procurando outro dia…"}
-        </Button>
+      {otherCourt && (
+        <SlotRow
+          variant="free"
+          label={`Ver ${otherCourt.name} no mesmo dia`}
+          aside={freeLabel(otherCourt.free)}
+          onClick={() => onChange({ courtId: otherCourt.id })}
+        />
+      )}
+      {/* O lugar já fica guardado, para a tela não pular quando a busca termina. */}
+      {isSearching && (
+        <p role="status" className="flex h-14 items-center rounded-lg bg-muted px-4 text-muted-foreground">
+          Procurando outro dia…
+        </p>
+      )}
+      {nextDate && (
+        <SlotRow
+          variant="free"
+          label={`Ver ${dayInText(nextDate)}`}
+          aside={freeLabel(nextFree)}
+          onClick={() => onChange({ date: nextDate })}
+        />
       )}
       {nextDate === null && <p>Os próximos 7 dias também estão sem horário.</p>}
-    </div>
+    </NoSlots>
   );
 }
+
+const freeLabel = (free: number | undefined) =>
+  free ? `${free} ${free === 1 ? "livre" : "livres"}` : undefined;
 
 function NotLoaded({
   error,
@@ -313,12 +368,14 @@ function NotLoaded({
   onRetry: () => void;
 }) {
   return (
-    <div className="grid justify-items-center gap-3">
-      <p>Não deu para ver os horários. {messageOf(error)}</p>
-      <Button variant="outline" className="text-foreground" loading={isLoading} onClick={onRetry}>
+    <>
+      <Alert variant="destructive" title="Não deu para ver os horários">
+        {messageOf(error)}
+      </Alert>
+      <Button variant="outline" size="lg" loading={isLoading} onClick={onRetry}>
         {isLoading ? "Tentando…" : "Tentar de novo"}
       </Button>
-    </div>
+    </>
   );
 }
 
@@ -339,7 +396,7 @@ function Refusal({ children }: { children: React.ReactNode }) {
 function UnknownArena() {
   return (
     <Problem title="Quadra não encontrada">
-      <p className="text-lg text-balance text-muted-foreground">
+      <p>
         O endereço pode ter mudado. Peça o link de novo para a quadra.
       </p>
     </Problem>
@@ -348,25 +405,16 @@ function UnknownArena() {
 
 /** Mesmos lugares da página pronta. Também é o que aparece antes de o JavaScript chegar. */
 function ArenaSkeleton() {
-  const block = "animate-pulse rounded-lg bg-muted";
   return (
-    <main role="status" aria-label="Carregando a página da quadra" className="flex-1 pt-5">
-      <div className={`h-8 w-3/5 ${block}`} />
-      <div className={`mt-2 h-5 w-4/5 ${block}`} />
-      {[5, 5].map((count, row) => (
-        <div key={row} className="mt-6">
-          <div className={`mb-3 h-5 w-16 ${block}`} />
-          <div className="flex gap-2 overflow-hidden">
-            {Array.from({ length: count }, (_, i) => (
-              <div key={i} className={`h-13 flex-1 ${block}`} />
-            ))}
-          </div>
-        </div>
-      ))}
-      <div className={`mt-6 mb-3 h-5 w-20 ${block}`} />
-      <div className="grid grid-cols-3 gap-2">
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className={`h-13 ${block}`} />
+    <main role="status" aria-label="Carregando a página da quadra" className="flex-1">
+      <div className="-mx-4 h-40 bg-primary px-4 pt-6">
+        <div className="h-8 w-3/5 rounded-sm bg-primary-hover" />
+        <div className="mt-3 h-5 w-4/5 rounded-sm bg-primary-hover" />
+      </div>
+      <div className="-mx-4 h-14 border-b" />
+      <div className="grid gap-1 pt-14">
+        {[100, 100, 80, 55, 30].map((opacity, i) => (
+          <div key={i} className="h-14 rounded-lg bg-muted" style={{ opacity: `${opacity}%` }} />
         ))}
       </div>
     </main>

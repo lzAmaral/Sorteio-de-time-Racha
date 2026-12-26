@@ -25,8 +25,11 @@ const loadDay = ([, slug, date, durationMinutes]: DayKey) =>
     query: { date, durationMinutes },
   });
 
-/** Horários livres de todas as quadras em um dia. Atualiza ao voltar para a aba. */
-export const useDay = (slug: string, date: string | null, durationMinutes: Duration) =>
+/**
+ * Um dia de todas as quadras. Os inícios de uma hora montam a lista; os de outra duração só
+ * servem para o preço. Atualiza ao voltar para a aba.
+ */
+export const useDay = (slug: string, date: string | null, durationMinutes: Duration = 60) =>
   useSWR<Availability, unknown, DayKey | null>(
     date === null ? null : ["horarios", slug, date, durationMinutes],
     loadDay,
@@ -51,34 +54,29 @@ function useDayAhead() {
 /** Deixa pronto o dia seguinte ao que está na tela, que é o próximo toque mais comum. */
 export function usePrefetchNextDay(slug: string, day: Availability | undefined) {
   const dayAhead = useDayAhead();
-  const { date, durationMinutes } = day ?? {};
+  const date = day?.date;
   useEffect(() => {
-    if (!date || !durationMinutes) return;
+    if (!date) return;
     const next = addDays(date, 1);
     if (next > lastDay()) return;
     // Se falhar, o dia carrega ao ser escolhido.
-    dayAhead("horarios", slug, next, durationMinutes).catch(() => {});
-  }, [dayAhead, slug, date, durationMinutes]);
+    dayAhead("horarios", slug, next, 60).catch(() => {});
+  }, [dayAhead, slug, date]);
 }
 
 /**
  * O próximo dia com horário livre, ou nulo se a semana inteira está sem. Uma consulta por
  * dia, e só até achar: quase sempre é o dia seguinte. `courtId` nulo vale para qualquer quadra.
  */
-export function useNextOpenDay(
-  slug: string,
-  from: string | null,
-  durationMinutes: Duration,
-  courtId: string | null,
-) {
+export function useNextOpenDay(slug: string, from: string | null, courtId: string | null) {
   const dayAhead = useDayAhead();
   return useSWR<string | null, unknown>(
-    from && ["proximo-dia", slug, from, durationMinutes, courtId],
+    from && ["proximo-dia", slug, from, courtId],
     async () => {
       for (let i = 1; i <= SEARCH_DAYS; i++) {
         const date = addDays(from!, i);
         if (date > lastDay()) break;
-        const day = await dayAhead("horarios", slug, date, durationMinutes);
+        const day = await dayAhead("horarios", slug, date, 60);
         if (hasStarts(day, courtId)) return date;
       }
       return null;

@@ -433,15 +433,15 @@ export function SorteioFlow() {
           )}
 
           {players.length > 0 && (
-            <Card size="sm">
+            <Card >
               <CardHeader>
                 <CardTitle>
                   {players.length} jogadores
-                  <Badge variant="secondary" className="ml-2 align-middle">
+                  <Badge variant="neutral" className="ml-2 align-middle">
                     {players.filter((p) => p.isGoalkeeper).length} no gol
                   </Badge>
                   {reserves.length > 0 && (
-                    <Badge variant="outline" className="ml-1.5 align-middle gap-1">
+                    <Badge variant="neutral" className="ml-1.5 align-middle gap-1">
                       <Clock className="size-3" />
                       {reserves.length}{" "}
                       {reserves.length === 1 ? "reserva" : "reservas"}
@@ -462,7 +462,7 @@ export function SorteioFlow() {
                     >
                       <Button
                         variant={p.isGoalkeeper ? "selected" : "ghost"}
-                        size="icon-sm"
+                        size="icon"
                         className="size-7"
                         aria-label={`${p.name}: alternar goleiro`}
                         onClick={() =>
@@ -476,7 +476,7 @@ export function SorteioFlow() {
                       {/* Um toque aqui promove/rebaixa reserva (issue #5). */}
                       <Button
                         variant={p.isReserve ? "selected" : "ghost"}
-                        size="icon-sm"
+                        size="icon"
                         className="size-7"
                         aria-label={
                           p.isReserve
@@ -508,7 +508,7 @@ export function SorteioFlow() {
                       </div>
                       <Button
                         variant="ghost"
-                        size="icon-sm"
+                        size="icon"
                         aria-label={`Remover ${p.name}`}
                         className="size-7 text-placeholder hover:text-destructive"
                         onClick={() => {
@@ -569,7 +569,7 @@ export function SorteioFlow() {
               <div className="flex items-center justify-center gap-6 py-2">
                 <Button
                   variant="outline"
-                  size="icon-lg"
+                  size="icon"
                   className="rounded-full"
                   aria-label="Menos um time"
                   onClick={() => setTeamCount((n) => Math.max(2, n - 1))}
@@ -581,7 +581,7 @@ export function SorteioFlow() {
                 </span>
                 <Button
                   variant="outline"
-                  size="icon-lg"
+                  size="icon"
                   className="rounded-full"
                   aria-label="Mais um time"
                   onClick={() => setTeamCount((n) => Math.min(maxTeams, n + 1))}
@@ -642,7 +642,7 @@ export function SorteioFlow() {
           </p>
 
           {teams?.map((team) => (
-            <Card key={team.vest.name} size="sm" className="pt-0">
+            <Card key={team.vest.name}  className="pt-0">
               <div className="h-1.5" style={{ background: team.vest.hex }} />
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -651,7 +651,7 @@ export function SorteioFlow() {
                     style={{ background: team.vest.hex }}
                   />
                   Time {team.vest.name}
-                  <Badge variant="secondary" className="ml-auto">
+                  <Badge variant="neutral" className="ml-auto">
                     {team.players.length} jogadores
                   </Badge>
                 </CardTitle>
@@ -692,7 +692,7 @@ export function SorteioFlow() {
                           </span>
                           <span className="font-medium">{p.name}</span>
                           {p.isGoalkeeper && (
-                            <Badge variant="outline" className="ml-auto gap-1">
+                            <Badge variant="neutral" className="ml-auto gap-1">
                               <Hand className="size-3" />
                               goleiro
                             </Badge>
@@ -715,12 +715,12 @@ export function SorteioFlow() {
           ))}
 
           {reserves.length > 0 && (
-            <Card size="sm">
+            <Card >
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Clock className="size-3.5 text-muted-foreground" />
                   Reservas
-                  <Badge variant="secondary" className="ml-auto">
+                  <Badge variant="neutral" className="ml-auto">
                     {reserves.length} na espera
                   </Badge>
                 </CardTitle>
@@ -741,7 +741,7 @@ export function SorteioFlow() {
                       </span>
                       <span className="font-medium">{p.name}</span>
                       {p.isGoalkeeper && (
-                        <Badge variant="outline" className="ml-auto gap-1">
+                        <Badge variant="neutral" className="ml-auto gap-1">
                           <Hand className="size-3" />
                           goleiro
                         </Badge>
@@ -751,7 +751,7 @@ export function SorteioFlow() {
                 </ol>
                 <Button
                   variant="outline"
-                  size="sm"
+                  
                   className="mt-3 w-full"
                   onClick={() => {
                     clearSwapState();
@@ -784,7 +784,7 @@ export function SorteioFlow() {
               {selectedPlayer && (
                 <Button
                   variant="ghost"
-                  size="sm"
+                  
                   className="h-7 shrink-0 px-2 text-xs"
                   onClick={clearSwapState}
                 >
@@ -831,7 +831,7 @@ export function SorteioFlow() {
               target="_blank"
               rel="noopener noreferrer"
               className={cn(
-                buttonVariants({ variant: "whatsapp", size: "lg" }),
+                buttonVariants({ variant: "default", size: "lg" }),
                 "h-11 px-3",
               )}
             >

@@ -100,7 +100,7 @@ export function BookingDetail({
             <span className="text-pending tabular-nums">Vence em {timeLeft(booking.expiresAt, now)}</span>
           )}
           {isRecurring && (
-            <Badge variant="outline">
+            <Badge variant="neutral">
               <Repeat /> Horário fixo
             </Badge>
           )}
@@ -137,7 +137,7 @@ export function BookingDetail({
               target="_blank"
               rel="noopener"
               aria-label={`Conversar com ${name} no WhatsApp`}
-              className={buttonVariants({ variant: "whatsapp", size: "icon" })}
+              className={buttonVariants({ variant: "default", size: "icon" })}
             >
               <MessageCircle className="size-5" />
             </a>
@@ -268,7 +268,7 @@ export function BookingDetail({
             {...notice}
             target="_blank"
             rel="noopener"
-            className={buttonVariants({ variant: "whatsapp", size: "lg" })}
+            className={buttonVariants({ variant: "default", size: "lg" })}
           >
             <MessageCircle /> Avisar {name.length > 14 ? "o cliente" : name} no WhatsApp
           </a>
@@ -314,7 +314,7 @@ function StatusBadge({ booking: { status } }: { booking: Booking }) {
       );
     case "concluida":
       return (
-        <Badge variant="secondary">
+        <Badge variant="neutral">
           <Check /> Concluída
         </Badge>
       );
@@ -327,7 +327,7 @@ function StatusBadge({ booking: { status } }: { booking: Booking }) {
       );
     case "expirada":
       return (
-        <Badge variant="secondary">
+        <Badge variant="neutral">
           <Clock /> Expirada
         </Badge>
       );

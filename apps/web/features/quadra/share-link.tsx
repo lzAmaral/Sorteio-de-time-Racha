@@ -17,7 +17,7 @@ export function ShareLink({ arena }: { arena: Pick<ArenaSummary, "name" | "slug"
         href={whatsAppShareUrl(message)}
         target="_blank"
         rel="noopener"
-        className={buttonVariants({ variant: "whatsapp", size: "lg" })}
+        className={buttonVariants({ variant: "default", size: "lg" })}
       >
         <MessageCircle /> Mandar no WhatsApp
       </a>

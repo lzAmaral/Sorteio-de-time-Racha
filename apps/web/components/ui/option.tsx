@@ -27,7 +27,7 @@ function OptionGroup({
       {...props}
     >
       <legend
-        className={cn("mb-2 text-base font-semibold", hideLegend && "sr-only")}
+        className={cn("mb-2 font-semibold", hideLegend && "sr-only")}
       >
         {legend}
       </legend>
@@ -64,7 +64,7 @@ function Option({
     <label
       data-slot="option"
       className={cn(
-        "group/option relative flex min-h-11 min-w-11 shrink-0 cursor-pointer snap-start flex-col items-center justify-center rounded-lg border border-border bg-background px-3.5 py-1.5 text-center text-base leading-5 font-medium tabular-nums transition-colors select-none hover:border-input has-checked:border-selected has-checked:bg-selected has-checked:text-selected-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-disabled:cursor-not-allowed has-disabled:border-dashed has-disabled:bg-muted has-disabled:text-placeholder",
+        "group/option relative flex min-h-12 min-w-12 shrink-0 cursor-pointer snap-start flex-col items-center justify-center rounded-lg border bg-background px-4 py-1.5 text-center leading-5 transition-colors select-none hover:bg-muted has-checked:bg-selected has-checked:font-semibold has-checked:text-selected-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-disabled:cursor-not-allowed has-disabled:border-muted-foreground has-disabled:bg-muted has-disabled:text-muted-foreground",
         className
       )}
     >
@@ -75,7 +75,7 @@ function Option({
       />
       <span className="group-has-disabled/option:line-through">{children}</span>
       {description != null && (
-        <span className="text-sm leading-5 font-normal opacity-80">
+        <span className="leading-5 font-normal">
           {description}
         </span>
       )}
