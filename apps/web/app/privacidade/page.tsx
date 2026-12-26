@@ -23,7 +23,8 @@ export default function PrivacidadePage() {
       <Section title="Se você sorteia times">
         <p>
           O sorteio acontece no seu aparelho. Ele guarda ali a nota que você deu para cada nome e a
-          última configuração, para a próxima vez. A lista que você cola não é guardada.
+          última configuração, para a próxima vez. A lista que você cola também fica no
+          aparelho, mas só até você apagar o texto ou fechar a aba.
         </p>
         <p>
           Nada disso é enviado para nós. O resultado só sai do aparelho quando você copia ou

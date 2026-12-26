@@ -42,7 +42,7 @@ export const seller = (): typeof SELLER | null =>
   Object.values(SELLER).every((value) => value.trim() !== "") ? SELLER : null;
 
 /** Data dos termos e da privacidade. Troque sempre que o texto de um deles mudar. */
-export const LEGAL_UPDATED_AT = "2026-12-23";
+export const LEGAL_UPDATED_AT = "2026-12-25";
 
 /** Rodapé de todas as páginas abertas. */
 export const SITE_LINKS = [
