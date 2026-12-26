@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Gera os ícones PNG do PWA a partir do logo mark do produto
- * (camisa do lucide `Shirt` sobre quadrado laranja arredondado — o mesmo mark
- * usado no header em `app/page.tsx`).
+ * (camisa do lucide `Shirt`, branca sobre o azul da quadra — o mesmo de
+ * `app/icon.svg`).
  *
  * Zero dependências: rasterizador de path SVG + encoder PNG escritos à mão
  * usando só `zlib` do Node. Rodar apenas quando o mark mudar:
@@ -26,8 +26,8 @@ const SHIRT_PATH =
 const SHIRT_VIEWBOX = 24;
 const SHIRT_STROKE = 2;
 
-const BG = [0xf9, 0x73, 0x16]; // --primary
-const FG = [0x18, 0x18, 0x1b]; // --primary-foreground
+const BG = [0x18, 0x46, 0xd6]; // --primary
+const FG = [0xff, 0xff, 0xff]; // --primary-foreground
 
 // ---------------------------------------------------------------------------
 // Parser de path SVG → polilinhas
@@ -402,7 +402,7 @@ function renderIcon(size, { iconScale, radius }) {
 }
 
 const TARGETS = [
-  // ícones "any": quadrado preto arredondado, igual ao header
+  // ícones "any": quadrado de canto arredondado
   { file: "public/icons/icon-192.png", size: 192, iconScale: 0.56, radius: 0.2 },
   { file: "public/icons/icon-512.png", size: 512, iconScale: 0.56, radius: 0.2 },
   // maskable: full-bleed, camisa dentro da zona segura (80%)

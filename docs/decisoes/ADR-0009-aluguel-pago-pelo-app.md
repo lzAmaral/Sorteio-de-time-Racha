@@ -2,7 +2,7 @@
 
 - **Status:** aceita em parte (25/12/2026). O dono do projeto decidiu o pagamento pelo app, a
   reserva só depois de paga, o mensal da turma e o Mercado Pago. Os itens marcados com
-  *(proposta)* esperam a aprovação das telas.
+  *(proposta)* esperam a confirmação dele.
   Substitui o item 5 do ADR-0007 e a confirmação manual nas reservas da página pública.
 - **Contexto:** hoje o cliente paga na chave Pix da quadra e o dono confere no extrato e confirma.
   O horário fixo existe, mas só o dono cria, e o app não cobra a turma.
@@ -15,8 +15,10 @@
   4. Continuamos sem comissão. A mensalidade da quadra segue na AbacatePay.
   5. *(proposta)* O horário fica preso por 30 minutos: é o menor prazo que o Mercado Pago aceita
      para um Pix.
-  6. *(proposta)* No mensal, uma pessoa paga todas as datas do mês de uma vez. O app avisa antes de
-     virar o mês, e o horário é liberado se a turma não renovar no prazo.
+  6. *(proposta)* No mensal, uma pessoa paga 4 jogos por vez. As 4 datas seguintes ficam
+     guardadas para a turma até o último jogo pago; sem renovar até lá, o horário volta para a
+     página. Qualquer um com o link da turma pode renovar. "Mês" não serve de medida: ele tem 4 ou
+     5 jogos, e o preço mudaria sozinho.
   7. *(proposta)* Reserva por telefone continua lançada à mão pelo dono, sem cobrança pelo app.
 - **O que o Mercado Pago exige** (documentação lida em 25/12/2026):
   - e-mail de quem paga. Hoje pedimos só nome e telefone;

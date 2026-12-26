@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clock, Copy, MessageCircle, X } from "lucide-react";
+import { Check, Copy, Menu, X } from "lucide-react";
 import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
+import { CourtHeader } from "@/components/ui/court-header";
 import {
   Drawer,
   DrawerClose,
@@ -22,21 +24,21 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Option, OptionGroup } from "@/components/ui/option";
+import { Segmented } from "@/components/ui/segmented";
+import { SlotRow } from "@/components/ui/slot-row";
+import { Stepper } from "@/components/ui/stepper";
+import { TabStrip } from "@/components/ui/tab-strip";
 import { Textarea } from "@/components/ui/textarea";
 import { toast, Toaster } from "@/components/ui/toast";
 
-const DAYS = ["hoje", "qui.", "sex.", "sáb.", "dom.", "seg.", "ter."];
-const TIMES = [
-  { time: "18h00", price: "R$ 120" },
-  { time: "18h30", price: "R$ 130" },
-  { time: "19h00", price: "R$ 140", taken: true },
-  { time: "20h30", price: "R$ 140" },
-  { time: "22h00", price: "R$ 110" },
-];
+const COURTS = ["Society 1", "Society 2", "Areia"].map((label) => ({ value: label, label }));
+const DAYS = ["hoje, 23", "qui. 24", "sex. 25", "sáb. 26", "dom. 27", "seg. 28", "ter. 29"].map(
+  (label) => ({ value: label, label }),
+);
+const WEEKDAYS = ["seg.", "ter.", "qua.", "qui.", "sex.", "sáb.", "dom."];
 
 const VARIANTS = [
-  { variant: "default", label: "Pedir reserva" },
-  { variant: "default", label: "Avisar a quadra" },
+  { variant: "default", label: "Reservar" },
   { variant: "outline", label: "Copiar código" },
   { variant: "ghost", label: "Voltar" },
   { variant: "destructive", label: "Recusar" },
@@ -45,7 +47,7 @@ const VARIANTS = [
 function Section({ title, rule, children }: { title: string; rule: string; children: React.ReactNode }) {
   return (
     <section className="mt-10">
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <h2 className="type-title">{title}</h2>
       <p className="mt-1 mb-4 text-muted-foreground">{rule}</p>
       {children}
     </section>
@@ -54,6 +56,9 @@ function Section({ title, rule, children }: { title: string; rule: string; child
 
 export function GuideDemos() {
   const [sending, setSending] = useState(false);
+  const [court, setCourt] = useState(COURTS[0]!.value);
+  const [day, setDay] = useState(DAYS[0]!.value);
+  const [teams, setTeams] = useState(2);
 
   function send() {
     setSending(true);
@@ -62,40 +67,84 @@ export function GuideDemos() {
 
   return (
     <Toaster>
-      <Section title="Escolhas" rule="Dia, quadra, horário, duração e plano. O escolhido fica preto; o ocupado, riscado.">
+      <Section
+        title="Topo e dias"
+        rule="O azul é o piso da quadra: leva o nome da tela e, dentro dele, a troca de quadra."
+      >
+        <CourtHeader
+          as="p"
+          title="Arena do Zé"
+          action={
+            <Button variant="court" size="icon" aria-label="Menu">
+              <Menu />
+            </Button>
+          }
+        >
+          <p className="mt-1">Rua dos Navegantes, 1200, Boa Viagem</p>
+          <Segmented
+            legend="Quadra"
+            options={COURTS}
+            value={court}
+            onChange={setCourt}
+            className="mt-4"
+          />
+        </CourtHeader>
+        <TabStrip legend="Dia" options={DAYS} value={day} onChange={setDay} />
+        <BackLink className="mt-2">Voltar aos horários</BackLink>
+      </Section>
+
+      <Section
+        title="Linhas do dia"
+        rule="As mesmas na página da quadra e na agenda. Livre é cheio, ocupado é riscado, pedido é tracejado."
+      >
+        <div className="grid gap-1">
+          <SlotRow variant="free" time="17h" label="Livre" aside={"R$\u00a090 por hora"} onClick={() => {}} />
+          <SlotRow variant="busy" time="18h às 20h" label="Ocupado" />
+          <SlotRow variant="pending" time="20h30" label="Bruno Lira" aside="48 min" onClick={() => {}} />
+          <SlotRow
+            variant="booked"
+            time="21h30"
+            label="Wellington da Conceição Ferreira Júnior"
+            aside={
+              <Badge variant="success" size="sm">
+                Pago
+              </Badge>
+            }
+            onClick={() => {}}
+          />
+        </div>
+      </Section>
+
+      <Section title="Escolhas" rule="Escolhido é tinta. Azul é só para a ação.">
         <div className="grid gap-6">
-          <OptionGroup legend="Dia" scroll>
-            {DAYS.map((day, i) => (
-              <Option key={day} name="dia" value={i} defaultChecked={i === 0} description={23 + i}>
-                {day}
-              </Option>
-            ))}
-          </OptionGroup>
-          <OptionGroup legend="Horário">
-            {TIMES.map(({ time, price, taken }) => (
-              <Option
-                key={time}
-                name="horario"
-                value={time}
-                disabled={taken}
-                defaultChecked={time === "20h30"}
-                description={taken ? "ocupado" : price}
-              >
-                {time}
+          <OptionGroup legend="Duração">
+            {["1h", "1h30", "2h"].map((label, i) => (
+              <Option key={label} name="duracao" value={label} defaultChecked={i === 0} disabled={i === 2}>
+                {label}
               </Option>
             ))}
           </OptionGroup>
           <OptionGroup legend="Dias em que abre (marca mais de um)" scroll>
-            {DAYS.slice(1).map((day, i) => (
-              <Option key={day} multiple name="abre" value={i} defaultChecked={i < 3}>
-                {day}
+            {WEEKDAYS.map((label, i) => (
+              <Option key={label} multiple name="abre" value={i} defaultChecked={i < 3}>
+                {label}
               </Option>
             ))}
           </OptionGroup>
+          <div className="flex items-center justify-between">
+            <p className="font-semibold">Quantos times</p>
+            <Stepper
+              value={teams}
+              lessLabel="Um time a menos"
+              moreLabel="Um time a mais"
+              onLess={teams > 2 ? () => setTeams(teams - 1) : undefined}
+              onMore={teams < 8 ? () => setTeams(teams + 1) : undefined}
+            />
+          </div>
         </div>
       </Section>
 
-      <Section title="Botões" rule="Um laranja por tela: a próxima coisa a fazer. Se ela abre o WhatsApp, é o verde.">
+      <Section title="Botões" rule="Um azul por tela: a próxima coisa a fazer, mesmo quando ela abre o WhatsApp.">
         <div className="grid gap-3">
           {VARIANTS.map(({ variant, label }) => (
             <div key={variant} className="flex flex-wrap items-center gap-2">
@@ -109,9 +158,7 @@ export function GuideDemos() {
             {sending ? "Enviando pedido…" : "Toque para ver o envio"}
           </Button>
           <div className="flex items-center gap-4">
-            <Button variant="outline">
-              Pequeno
-            </Button>
+            <Button variant="link">Ação de texto</Button>
             <Button size="icon" variant="outline" aria-label="Copiar">
               <Copy />
             </Button>
@@ -122,7 +169,7 @@ export function GuideDemos() {
               <Check />
             </Button>
           </div>
-          <CopyButton variant="outline" text="https://vaiterracha.app/q/arena-do-bairro">
+          <CopyButton variant="outline" text="https://vaiterracha.app/q/arena-do-ze">
             Copiar link
           </CopyButton>
         </div>
@@ -130,17 +177,16 @@ export function GuideDemos() {
 
       <Section title="Situação da reserva" rule="Sempre com palavra. A cor sozinha não diz nada para quem não a distingue.">
         <div className="flex flex-wrap gap-2">
-          <Badge variant="pending">
-            <Clock /> Esperando a quadra
-          </Badge>
-          <Badge variant="success">
-            <Check /> Confirmada
-          </Badge>
-          <Badge variant="destructive">
-            <X /> Recusada
-          </Badge>
+          <Badge variant="success">Confirmada</Badge>
+          <Badge variant="pending">Esperando a quadra</Badge>
+          <Badge variant="destructive">Recusada</Badge>
           <Badge variant="neutral">Horário fixo</Badge>
-          <Badge variant="neutral">Expirada</Badge>
+          <Badge variant="success" size="sm">
+            Pago
+          </Badge>
+          <Badge variant="pending" size="sm">
+            A pagar
+          </Badge>
         </div>
       </Section>
 
@@ -164,7 +210,7 @@ export function GuideDemos() {
           </Field>
           <Field data-disabled>
             <FieldLabel htmlFor="endereco">Endereço da página</FieldLabel>
-            <Input id="endereco" defaultValue="arena-do-bairro" disabled />
+            <Input id="endereco" defaultValue="arena-do-ze" disabled />
             <FieldDescription>Você poderá trocar depois de publicar.</FieldDescription>
           </Field>
           <Field>
@@ -187,7 +233,12 @@ export function GuideDemos() {
       <Section title="Aviso na tela" rule="Fica até a situação mudar. O de falha diz o que fazer agora.">
         <div className="grid gap-3">
           <Alert>Estas mudanças ainda não foram salvas.</Alert>
-          <Alert variant="destructive">Sem internet. Confira a conexão e tente de novo.</Alert>
+          <Alert variant="pending" title="Falta avisar a quadra">
+            É pela sua mensagem que ela fica sabendo do pedido.
+          </Alert>
+          <Alert variant="destructive" title="Sem internet">
+            Confira a conexão e tente de novo.
+          </Alert>
         </div>
       </Section>
 
@@ -199,7 +250,7 @@ export function GuideDemos() {
               <DrawerHeader>
                 <DrawerTitle>Recusar o pedido de Tiago?</DrawerTitle>
                 <DrawerDescription>
-                  Quarta, 23/12, das 20h30 às 22h00. O horário volta a ficar livre.
+                  Quarta, 23/12, das 20h30 às 22h. O horário volta a ficar livre.
                 </DrawerDescription>
               </DrawerHeader>
               <DrawerFooter className="pt-4">
@@ -246,13 +297,11 @@ export function GuideDemos() {
       </p>
 
       <ActionBar>
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="text-xl font-semibold tabular-nums">R$ 210,00</p>
-          <p className="truncate text-sm text-muted-foreground">hoje, 20h30 às 22h00</p>
+        <div className="min-w-0 flex-1">
+          <p className="type-display">R$ 210,00</p>
+          <p className="truncate text-muted-foreground">hoje, 23/12 · Society 1</p>
         </div>
-        <Button size="lg">
-          <MessageCircle /> Pedir reserva
-        </Button>
+        <Button size="lg">Reservar</Button>
       </ActionBar>
     </Toaster>
   );
