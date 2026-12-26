@@ -1,9 +1,9 @@
 import type { HoursGroup, Weekday } from "@racha/core";
 import { formatTime, formatWeekdays } from "@racha/core";
-import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FieldDescription, FieldError } from "@/components/ui/field";
 import { Separator } from "@/components/ui/separator";
+import { RemoveButton } from "./remove-button";
 import { TimeSelect } from "./time-select";
 import { ALL_DAYS, WeekdayPicker } from "./weekday-picker";
 
@@ -70,7 +70,7 @@ export function HoursEditor({
   }
 
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-6">
       {value.map((group, index) => {
         const { weekdays, start, end } = group;
         const error = errors?.groups[index];
@@ -79,17 +79,9 @@ export function HoursEditor({
             {index > 0 && (
               <>
                 <Separator />
-                <div className="-my-1 flex items-center justify-between">
-                  <h3 className="font-semibold">Outro horário</h3>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    aria-label="Tirar este horário"
-                    onClick={() => remove(index)}
-                  >
-                    <X />
-                  </Button>
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="type-title">Outro horário</h3>
+                  <RemoveButton label="Tirar este horário" onClick={() => remove(index)} />
                 </div>
               </>
             )}
@@ -99,7 +91,7 @@ export function HoursEditor({
               onToggle={(day) => toggle(index, day)}
               error={error?.weekdays}
             />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               <TimeSelect
                 label="Abre"
                 value={start}
@@ -129,8 +121,8 @@ export function HoursEditor({
       )}
       {errors?.message && <FieldError tabIndex={-1}>{errors.message}</FieldError>}
 
-      <Button type="button" variant="outline" className="justify-self-start" onClick={add}>
-        <Plus /> Outro horário em alguns dias
+      <Button type="button" variant="link" className="justify-self-start" onClick={add}>
+        Outro horário em alguns dias
       </Button>
     </div>
   );

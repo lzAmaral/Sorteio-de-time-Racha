@@ -1,12 +1,12 @@
-import { DAY_PERIODS, formatDate } from "@racha/core";
+import type { AgendaSpan } from "@racha/core";
 import { cn } from "cn";
-import { ChevronRight } from "lucide-react";
-import { freeLabel, PERIOD_NAME } from "./day-nav";
+import { countFree, countText, freeText, longDay } from "./model";
 import type { DaySummary } from "./model";
 
 /**
- * A semana responde "em que dia tem vaga?". Sete colunas de blocos em 360 px não dariam para
- * ler: aqui é uma linha por dia, com o que sobrou livre em cada parte dele. Tocar abre o dia.
+ * A semana de uma quadra responde "em que dia tem vaga?". Sete colunas de blocos em 360 px não
+ * dariam para ler: aqui é uma faixa por dia, com o que sobrou livre em cada parte dele. Tocar
+ * abre o dia.
  */
 export function WeekView({
   days,
@@ -17,62 +17,56 @@ export function WeekView({
   today: string;
   onPick: (date: string) => void;
 }) {
-  const shown = DAY_PERIODS.filter((name) =>
-    days.some(({ periods }) => periods.some(({ period }) => period === name)),
-  );
   return (
-    <div className="-mx-4">
-      {shown.length > 0 && (
-        <div aria-hidden="true" className="flex border-b px-4 pb-1.5 text-sm text-muted-foreground">
-          <span className="w-24 shrink-0" />
-          {shown.map((name) => (
-            <span key={name} className="flex-1 text-center">
-              {PERIOD_NAME[name]}
-            </span>
-          ))}
-          <span className="w-5 shrink-0" />
-        </div>
-      )}
-      <ul className="divide-y border-b">
-        {days.map(({ date, periods, count, isClosed }) => (
-          <li key={date}>
+    <ul className="-mx-4">
+      {days.map((day) => {
+        const free = day.isClosed ? "Fechada" : freeText(day);
+        return (
+          <li key={day.date} className="border-b border-divider last:border-b-0">
             <button
               type="button"
-              onClick={() => onPick(date)}
-              className="flex min-h-15 w-full items-center px-4 py-2 text-left leading-snug transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              onClick={() => onPick(day.date)}
+              className="grid w-full cursor-pointer gap-2 px-4 py-3 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-muted-pressed"
             >
-              <span className="w-24 shrink-0">
-                <span className="block font-semibold tabular-nums first-letter:uppercase">
-                  {date === today ? "Hoje" : formatDate(date)}
-                </span>
-                <span className="block text-sm text-muted-foreground">
-                  {count === 0 ? "sem reserva" : count === 1 ? "1 reserva" : `${count} reservas`}
-                </span>
+              <span className="flex flex-wrap justify-between gap-x-3">
+                <span className="font-semibold">{longDay(day.date, today)}</span>
+                <span className="text-muted-foreground">{countText(day)}</span>
               </span>
-              {isClosed ? (
-                <span className="flex-1 text-center text-muted-foreground">Fechado</span>
-              ) : (
-                shown.map((name) => {
-                  const summary = periods.find(({ period }) => period === name);
-                  return (
-                    <span
-                      key={name}
-                      className={cn(
-                        "flex-1 text-center tabular-nums",
-                        summary && summary.free > 0 ? "font-semibold" : "text-muted-foreground",
-                      )}
-                    >
-                      {summary && <span className="sr-only">{PERIOD_NAME[name]}: </span>}
-                      {summary ? freeLabel(summary.free) : "–"}
-                    </span>
-                  );
-                })
+              {day.spans.length > 0 && <DaySpans spans={day.spans} />}
+              {free && (
+                <span
+                  className={cn(
+                    "font-semibold",
+                    countFree(day) > 0 ? "text-success" : "text-muted-foreground",
+                  )}
+                >
+                  {free}
+                </span>
               )}
-              <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
             </button>
           </li>
-        ))}
-      </ul>
-    </div>
+        );
+      })}
+    </ul>
   );
 }
+
+const SPAN_COLOR: Record<AgendaSpan["kind"], string> = {
+  livre: "border border-success bg-success-bg",
+  ocupado: "border border-muted-foreground bg-busy",
+  pedido: "border border-dashed border-pending bg-pending-bg",
+  fechado: "",
+};
+
+/** O dia desenhado, da abertura ao fechamento. O texto embaixo diz o mesmo. */
+const DaySpans = ({ spans }: { spans: readonly AgendaSpan[] }) => (
+  <span aria-hidden="true" className="flex h-5 gap-0.5">
+    {spans.map(({ startsAt, endsAt, kind }) => (
+      <span
+        key={startsAt}
+        className={cn("min-w-0 basis-0 rounded-[4px]", SPAN_COLOR[kind])}
+        style={{ flexGrow: endsAt - startsAt }}
+      />
+    ))}
+  </span>
+);

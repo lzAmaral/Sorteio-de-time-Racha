@@ -58,7 +58,7 @@ it("chama hoje e amanhã pelo nome", () => {
 });
 
 it("escreve do início ao fim, passando da meia-noite", () => {
-  expect(formatTimeRange(between("2026-12-25 23:30", "2026-12-26 01:00"))).toBe("23h30 às 1h");
+  expect(formatTimeRange(between("2026-12-25 23:30", "2026-12-26 01:00"))).toBe("23h30 à 1h");
 });
 
 it("fala do horário fixo com o gênero certo", () => {

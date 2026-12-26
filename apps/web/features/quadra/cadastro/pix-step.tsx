@@ -95,8 +95,8 @@ export function PixStep({ accountId, arena, setArena, isEditing, onDone, onBack 
           {canUseWhatsapp && (
             <Button
               type="button"
-              variant="outline"
-              className="justify-start"
+              variant="link"
+              className="my-0 justify-start"
               onClick={() => {
                 setValue("key", whatsapp, { shouldDirty: true });
                 setValue("keyType", "telefone", { shouldValidate: isSubmitted });
@@ -110,10 +110,11 @@ export function PixStep({ accountId, arena, setArena, isEditing, onDone, onBack 
         {isAmbiguous && (
           <div>
             <OptionGroup legend="Esses 11 números são">
-              {(["cpf", "telefone"] as const).map((type) => (
+              {(["telefone", "cpf"] as const).map((type) => (
                 <Option
                   key={type}
                   name="keyType"
+                  className="flex-1"
                   aria-invalid={!!errors.key}
                   checked={keyType === type}
                   onChange={() => setValue("keyType", type, { shouldDirty: true, shouldValidate: true })}
@@ -136,6 +137,7 @@ export function PixStep({ accountId, arena, setArena, isEditing, onDone, onBack 
             autoCapitalize="words"
             enterKeyHint="done"
             maxLength={60}
+            className="text-ellipsis"
             aria-invalid={!!errors.receiverName}
             aria-describedby="receiverName-help receiverName-error"
             {...register("receiverName")}
@@ -147,7 +149,7 @@ export function PixStep({ accountId, arena, setArena, isEditing, onDone, onBack 
         </Field>
 
         {!isEditing && pix === null && (
-          <Button type="button" variant="ghost" onClick={onDone}>
+          <Button type="button" variant="link" className="self-start" onClick={onDone}>
             Preencher depois
           </Button>
         )}

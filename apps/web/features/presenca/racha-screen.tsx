@@ -3,7 +3,6 @@
 import type { Racha } from "@racha/contracts";
 import { addDays, formatDate, formatTimeRange, utcToLocal } from "@racha/core";
 import { cn } from "cn";
-import { Ban, Flag, Hand, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useReducer, useRef, useState, useTransition } from "react";
 import useSWR from "swr";
@@ -12,14 +11,18 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { idInPath, useAddress } from "@/features/reserva/address";
 import { RETRY } from "@/features/reserva/availability";
-import { BookingFacts } from "@/features/reserva/booking-facts";
+import { DawnNote } from "@/features/reserva/dawn-note";
+import { dayLabel, shortDayLabel } from "@/features/reserva/labels";
 import { LoadProblem, Problem } from "@/features/reserva/problem";
 import { api, isApiError } from "@/lib/api";
 import { SITE_NAME } from "@/lib/site";
 import { currentAnswer } from "./device";
 import { leaveDrawList } from "./draw-list";
 import { Editor } from "./editor";
+import { inviteUrl } from "./messages";
 import { bookingTokenOf } from "./organizer";
+import { PlayerNote } from "./player-note";
+import { RachaHeader } from "./racha-header";
 import { Reply } from "./reply";
 
 /** De quanto em quanto tempo buscar as respostas dos outros, com a tela aberta. */
@@ -78,7 +81,7 @@ function RachaView({
   onChange: (racha: Racha) => void;
   onReload: () => void;
 }) {
-  const { arena, courtName, startsAt, endsAt, cancelled } = racha;
+  const { arena, confirmed, startsAt, endsAt, cancelled } = racha;
   const isOver = useHasPassed(endsAt);
   const isOpen = !cancelled && !isOver;
   // Fica no aparelho, e não na lista: a mesma lista pode chegar de novo com a resposta dada.
@@ -93,20 +96,15 @@ function RachaView({
     document.title = `Racha de ${formatDate(date)} — ${SITE_NAME}`;
   }, [date]);
 
-  const facts = (
-    <BookingFacts startsAt={startsAt} endsAt={endsAt} courtName={courtName}>
-      <p className="break-words text-muted-foreground">{arena.name}</p>
-    </BookingFacts>
-  );
-  if (!isOpen) {
-    return (
-      <main className="grid flex-1 grid-cols-1 content-start gap-6 pt-5 pb-10">
-        <Closed racha={racha} />
-        {facts}
-        <Lineup racha={racha} ownId={answer?.id} isOpen={false} />
-      </main>
-    );
-  }
+  // Na volta da edição, a tela abre na lista, onde a pessoa estava.
+  const list = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (mode !== "edited") return;
+    list.current?.focus({ preventScroll: true });
+    list.current?.scrollIntoView({ block: "center" });
+  }, [mode]);
+
+  if (!isOpen) return <Closed racha={racha} ownId={answer?.id} />;
   if (bookingToken && mode === "editing") {
     return (
       <Editor
@@ -122,46 +120,41 @@ function RachaView({
       />
     );
   }
+  // Quem organiza abriu a lista e ainda não tem mais ninguém nela: falta chamar o grupo.
+  const isInviting = !!bookingToken && confirmed.every(({ id }) => id === answer?.id);
+  const onEdit = bookingToken ? () => setMode("editing") : undefined;
   return (
-    <main className="grid flex-1 grid-cols-1 content-start gap-6 pt-5 pb-10">
-      <div className="grid grid-cols-1 gap-2">
-        <h1 className="text-2xl leading-tight font-semibold tracking-tight">Vai ter racha</h1>
-        {facts}
-      </div>
-      <div className="grid grid-cols-1 gap-4">
-        <Count racha={racha} />
-        <Reply
-          racha={racha}
-          answer={answer}
-          wasRemoved={saved === "removed"}
-          onChange={(racha) => {
-            onChange(racha);
-            readAnswer();
-          }}
-          onReload={onReload}
-        />
-      </div>
+    <main className="flex flex-1 flex-col gap-6">
+      <RachaHeader racha={racha} />
+      {isInviting && <CallGroup racha={racha} headingRef={list} onEdit={onEdit} />}
+      <Reply
+        racha={racha}
+        answer={answer}
+        wasRemoved={saved === "removed"}
+        isMain={!isInviting}
+        onChange={(racha) => {
+          onChange(racha);
+          readAnswer();
+        }}
+        onReload={onReload}
+      />
       {isStale && (
-        <Alert>Não deu para atualizar agora. A lista abaixo pode ter mudado.</Alert>
+        <Alert title="Não deu para atualizar agora">A lista abaixo pode ter mudado.</Alert>
       )}
       <Lineup
         racha={racha}
         ownId={answer?.id}
         isOpen
-        hasFocus={mode === "edited"}
-        onEdit={bookingToken ? () => setMode("editing") : undefined}
+        headingRef={isInviting ? undefined : list}
+        onEdit={isInviting ? undefined : onEdit}
       />
-      <Draw racha={racha} />
-      <section className="grid grid-cols-1 gap-3 border-t pt-5 leading-snug">
-        <div>
-          <h2 className="font-semibold break-words">{arena.name}</h2>
-          <p className="mt-1 text-muted-foreground">
-            Veja onde fica e reserve o próximo jogo.
-          </p>
-        </div>
+      {!isInviting && <Draw racha={racha} />}
+      <section>
+        <h2 className="type-title break-words">{arena.name}</h2>
+        <p className="mt-1 text-muted-foreground">Veja onde fica e reserve o próximo jogo.</p>
         <a
           href={arenaHref(racha, 7)}
-          className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
+          className={cn(buttonVariants({ variant: "outline", size: "lg" }), "mt-3 w-full")}
         >
           Ver a página da quadra
         </a>
@@ -170,32 +163,73 @@ function RachaView({
   );
 }
 
-/** O jogo que não dá mais para responder, com o próximo passo. */
-function Closed({ racha }: { racha: Racha }) {
-  const { cancelled } = racha;
-  const Icon = cancelled ? Ban : Flag;
+/** Para quem organiza, com a lista ainda vazia: é o convite que faz ela encher. */
+function CallGroup({
+  racha,
+  headingRef,
+  onEdit,
+}: {
+  racha: Racha;
+  headingRef: React.Ref<HTMLHeadingElement>;
+  onEdit: (() => void) | undefined;
+}) {
   return (
-    <div className="grid gap-3">
-      <section
-        role="status"
-        className={`flex gap-3 rounded-lg px-4 py-4 ${cancelled ? "bg-destructive-bg text-destructive" : "bg-muted"}`}
+    <section>
+      <h2 ref={headingRef} tabIndex={-1} className="type-title outline-none">
+        Mande o link no grupo
+      </h2>
+      <p className="mt-1 text-muted-foreground">
+        Com {MIN_TO_DRAW} confirmados, dá para sortear os times por aqui.
+      </p>
+      <a
+        href={inviteUrl(racha, racha.token)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={cn(buttonVariants({ size: "lg" }), "mt-3 w-full")}
       >
-        <Icon aria-hidden="true" className="mt-0.5 size-6 shrink-0" />
-        <div className="min-w-0 leading-snug">
-          <h1 className="text-xl leading-tight font-semibold">
-            {cancelled ? "Jogo cancelado" : "Esse jogo já aconteceu"}
-          </h1>
-          <p className="mt-1">
-            {cancelled
-              ? "A quadra não está mais reservada neste horário."
-              : "Bora marcar o próximo?"}
-          </p>
-        </div>
+        Mandar no WhatsApp
+      </a>
+      <Button variant="link" className="mt-1" onClick={onEdit}>
+        Mudar o número de vagas
+      </Button>
+    </section>
+  );
+}
+
+/** O jogo que não dá mais para responder, com o próximo passo. */
+function Closed({ racha, ownId }: { racha: Racha; ownId?: string }) {
+  const { arena, cancelled, courtName, startsAt } = racha;
+  const day = dayLabel(utcToLocal(startsAt).date);
+  return (
+    <main className="flex flex-1 flex-col gap-6 pt-6 pb-10">
+      <section role="status">
+        {cancelled && <Badge variant="destructive">Jogo cancelado</Badge>}
+        <h1 className={cn("type-display", cancelled && "mt-3")}>
+          {!cancelled
+            ? "Esse jogo já aconteceu"
+            : `Não vai ter racha${day === "hoje" || day === "amanhã" ? ` ${day}` : ""}`}
+        </h1>
+        <p className="mt-2">
+          {cancelled ? "A quadra não está mais reservada neste horário." : "Bora marcar o próximo?"}
+        </p>
       </section>
-      <a href={arenaHref(racha, cancelled ? 0 : 7)} className={buttonVariants({ size: "lg" })}>
+      <section aria-label="Quando e onde">
+        <p className="font-semibold">
+          {shortDayLabel(startsAt)}, {formatTimeRange(racha)}
+        </p>
+        <DawnNote startsAt={startsAt} />
+        <p className="break-words">
+          {courtName} · {arena.name}
+        </p>
+      </section>
+      <a
+        href={arenaHref(racha, cancelled ? 0 : 7)}
+        className={cn(buttonVariants({ variant: cancelled ? "outline" : "default", size: "lg" }))}
+      >
         {cancelled ? "Ver outros horários" : "Reservar o próximo"}
       </a>
-    </div>
+      <Lineup racha={racha} ownId={ownId} isOpen={false} />
+    </main>
   );
 }
 
@@ -213,36 +247,12 @@ function arenaHref({ arena, startsAt, endsAt }: Racha, daysLater: number): strin
   return `/q/${arena.slug}?${search}`;
 }
 
-function Count({ racha: { confirmed, maxPlayers } }: { racha: Racha }) {
-  const going = confirmed.length;
-  const free = maxPlayers - going;
-  return (
-    <div>
-      <p className="flex items-baseline justify-between gap-3 tabular-nums">
-        <span>
-          <strong className="text-2xl leading-none font-semibold">{going}</strong>{" "}
-          {going === 1 ? "confirmado" : "confirmados"}
-        </span>
-        <span className="font-medium">
-          {free > 0 ? `${free} ${free === 1 ? "vaga" : "vagas"}` : "Lista cheia"}
-        </span>
-      </p>
-      <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-border">
-        <div
-          className="h-full rounded-full bg-selected transition-[width]"
-          style={{ width: `${(going / maxPlayers) * 100}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
 /** Quem vai e quem espera, na ordem em que cada um confirmou. */
 function Lineup({
   racha: { confirmed, waitlist, declinedCount },
   ownId,
   isOpen,
-  hasFocus = false,
+  headingRef,
   onEdit,
 }: {
   racha: Racha;
@@ -250,43 +260,40 @@ function Lineup({
   ownId?: string;
   /** Se ainda dá para responder. */
   isOpen: boolean;
-  /** Na volta da edição, a tela abre aqui, onde a pessoa estava. */
-  hasFocus?: boolean;
+  headingRef?: React.Ref<HTMLHeadingElement>;
   /** Só para quem organiza. */
   onEdit?: () => void;
 }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (!hasFocus) return;
-    heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView({ block: "center" });
-  }, [hasFocus]);
+  const isInLine = waitlist.some(({ id }) => id === ownId);
+  // O topo já diz que ninguém confirmou.
+  if (isOpen && confirmed.length === 0 && declinedCount === 0) return null;
   return (
-    <section aria-label="Lista de presença" className="grid grid-cols-1 gap-5 border-t pt-5">
-      <div>
-        <div className="flex items-center justify-between gap-3">
-          <h2 ref={heading} tabIndex={-1} className="font-semibold outline-none">
-            {isOpen ? "Quem vai" : "Quem confirmou"}
-          </h2>
-          {onEdit && (
-            <Button variant="outline" onClick={onEdit}>
-              <Pencil /> Editar a lista
-            </Button>
+    <section aria-label="Lista de presença" className="flex flex-col gap-6">
+      {(confirmed.length > 0 || !isOpen) && (
+        <div>
+          <div className="flex items-center justify-between gap-3">
+            <h2 ref={headingRef} tabIndex={-1} className="type-title outline-none">
+              {isOpen ? "Quem vai" : "Quem confirmou"}
+            </h2>
+            {onEdit && (
+              <Button variant="link" onClick={onEdit}>
+                Editar a lista
+              </Button>
+            )}
+          </div>
+          {confirmed.length > 0 ? (
+            <Names players={confirmed} ownId={ownId} />
+          ) : (
+            <p className="mt-1 text-muted-foreground">Ninguém confirmou.</p>
           )}
         </div>
-        {confirmed.length > 0 ? (
-          <Names players={confirmed} ownId={ownId} />
-        ) : (
-          <p className="mt-1 text-muted-foreground">
-            {isOpen ? "Ninguém confirmou ainda." : "Ninguém confirmou."}
-          </p>
-        )}
-      </div>
+      )}
       {waitlist.length > 0 && (
-        <div>
-          <h2 className="font-semibold">Fila de espera</h2>
-          {isOpen && (
-            <p className="mt-1 leading-snug text-muted-foreground">
+        // Quem está na fila quer ver primeiro quem falta sair.
+        <div className={cn(isInLine && "order-first")}>
+          <h2 className="type-title">Fila de espera</h2>
+          {isOpen && !isInLine && (
+            <p className="mt-1 text-muted-foreground">
               Quando alguém sai, entra o primeiro da fila.
             </p>
           )}
@@ -304,21 +311,14 @@ function Lineup({
 
 function Names({ players, ownId }: { players: Racha["confirmed"]; ownId?: string }) {
   return (
-    <ol className="mt-1 divide-y">
+    <ol className="mt-1">
       {players.map(({ id, name, goalkeeper }, index) => (
-        <li key={id} className="flex min-h-11 items-center gap-3 py-1.5 leading-snug">
-          <span className="w-5 shrink-0 text-right text-muted-foreground tabular-nums">
-            {index + 1}
-          </span>
-          <span className={`min-w-0 flex-1 wrap-anywhere ${id === ownId ? "font-semibold" : ""}`}>
+        <li key={id} className="flex h-11 items-center gap-3 border-b border-divider">
+          <span className="min-w-6 shrink-0 text-muted-foreground">{index + 1}</span>
+          <span className={cn("min-w-0 flex-1 truncate", id === ownId && "font-semibold")}>
             {name}
-            {id === ownId && <span className="font-normal text-muted-foreground"> (você)</span>}
           </span>
-          {goalkeeper && (
-            <Badge variant="outline">
-              <Hand /> goleiro
-            </Badge>
-          )}
+          <PlayerNote isOwn={id === ownId} goalkeeper={goalkeeper} />
         </li>
       ))}
     </ol>
@@ -335,9 +335,9 @@ function Draw({ racha }: { racha: Racha }) {
     if (canDraw) router.prefetch("/");
   }, [canDraw, router]);
   return (
-    <section className="grid gap-3 border-t pt-5 leading-snug">
+    <section className="grid gap-3">
       <div>
-        <h2 className="font-semibold">Times</h2>
+        <h2 className="type-title">Times</h2>
         <p className="mt-1 text-muted-foreground">
           {canDraw
             ? "Quem organiza sorteia na hora do jogo. A lista já vai pronta, com os goleiros."
@@ -385,7 +385,7 @@ function useHasPassed(instant: number): boolean {
 function TooManyVisits() {
   return (
     <Problem title="Espere um minuto">
-      <p className="text-lg text-balance text-muted-foreground">
+      <p>
         Foram muitos acessos seguidos nesta rede. A lista aparece aqui sozinha.
       </p>
     </Problem>
@@ -395,7 +395,7 @@ function TooManyVisits() {
 function UnknownRacha() {
   return (
     <Problem title="Lista não encontrada">
-      <p className="text-lg text-balance text-muted-foreground">
+      <p>
         Confira se o link está inteiro ou peça de novo no grupo.
       </p>
     </Problem>
@@ -404,19 +404,20 @@ function UnknownRacha() {
 
 /** Mesmos lugares da tela pronta. Também é o que aparece antes de o JavaScript chegar. */
 function RachaSkeleton() {
-  const block = "animate-pulse rounded-lg bg-muted";
   return (
-    <main
-      role="status"
-      aria-label="Carregando a lista de presença"
-      className="grid flex-1 content-start gap-6 pt-5"
-    >
-      <div className={`h-[142px] ${block}`} />
-      <div className="grid gap-4">
-        <div className={`h-12 ${block}`} />
-        <div className={`h-32 ${block}`} />
+    <main role="status" aria-label="Carregando a lista de presença" className="flex-1">
+      <div className="-mx-4 grid h-48 content-start gap-3 bg-primary px-4 pt-6">
+        <div className="h-8 w-2/5 rounded-sm bg-primary-hover" />
+        <div className="h-5 w-4/5 rounded-sm bg-primary-hover" />
+        <div className="h-5 w-1/2 rounded-sm bg-primary-hover" />
+        <div className="h-4 rounded-sm bg-primary-hover" />
       </div>
-      <div className={`h-60 ${block}`} />
+      <div className="mt-14 h-14 rounded-lg bg-muted" />
+      <div className="mt-28 grid gap-1">
+        {[100, 100, 80, 55, 30].map((opacity, i) => (
+          <div key={i} className="h-10 rounded-sm bg-muted" style={{ opacity: `${opacity}%` }} />
+        ))}
+      </div>
     </main>
   );
 }

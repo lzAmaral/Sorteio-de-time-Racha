@@ -3,12 +3,13 @@ import {
   addDays,
   availableStarts,
   bookingPriceCents,
+  courtDay,
   localToUtc,
   occupiesCourt,
   weekdayOf,
 } from "@racha/core";
 import type { Weekday } from "@racha/core";
-import type { BookingChoice, Start } from "@/features/quadra/arena-page";
+import type { BookingChoice, OpenDay, Start } from "@/features/quadra/arena-page";
 
 /*
  * A quadra da demonstração. Tudo aqui é inventado, e a tela diz isso o tempo todo. As regras
@@ -52,10 +53,10 @@ const DAYS = 14;
 export const demoDays = (today: string): string[] =>
   Array.from({ length: DAYS }, (_, i) => addDays(today, i));
 
-/** Dois jogos por noite, que mudam de um dia para o outro. Sobram horários para escolher. */
+/** Dois jogos por noite, que mudam de um dia para o outro. O primeiro horário fica livre: é o convite. */
 const GAMES = [
   [
-    { time: "17:00", minutes: 60, name: "Escolinha", origin: "fixo" },
+    { time: "19:00", minutes: 60, name: "Escolinha", origin: "fixo" },
     { time: "20:00", minutes: 60, name: "Racha dos Primos", origin: "fixo" },
   ],
   [
@@ -129,6 +130,13 @@ export function demoStarts(
     minLeadMinutes: DEMO_ARENA.minLeadMinutes,
   }).map((start) => ({ ...start, priceCents: priceOf(start.startsAt, durationMinutes) }));
 }
+
+/** O dia como a API devolveria. */
+export const demoDay = (date: string, bookings: readonly Booking[], now: number): OpenDay => ({
+  open: courtDay({ openingHours: DEMO_ARENA.courts[0]!.openingHours, busy: [], date }).open,
+  starts: demoStarts({ date, durationMinutes: 60 }, bookings, now),
+  bookableFrom: now + DEMO_ARENA.minLeadMinutes * 60_000,
+});
 
 /** Hoje, se ainda dá para escolher; tarde da noite, amanhã. */
 export const firstDemoDay = (bookings: readonly Booking[], today: string, now: number): string =>

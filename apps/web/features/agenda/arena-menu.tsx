@@ -1,6 +1,6 @@
 import type { Account, Arena } from "@racha/contracts";
 import { formatDate, utcToLocal } from "@racha/core";
-import { ChevronRight, CreditCard, ExternalLink, Pencil, Repeat } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { arenaUrl } from "@/features/quadra/format";
 import { ShareLink } from "@/features/quadra/share-link";
@@ -10,7 +10,7 @@ import { pendingSteps } from "@/features/quadra/steps";
 import { SheetBody, SheetHeader } from "./sheet";
 
 const ROW =
-  "-mx-4 flex min-h-13 items-center gap-3 px-4 transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+  "-mx-4 flex min-h-14 items-center gap-3 border-b border-divider px-4 py-2 transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-muted-pressed";
 
 /** O que não é do dia a dia: o link da página, o cadastro, a mensalidade e a saída. */
 export function ArenaMenu({ account, arena }: { account: Account; arena: Arena }) {
@@ -19,14 +19,12 @@ export function ArenaMenu({ account, arena }: { account: Account; arena: Arena }
     {
       href: "/painel/cadastro",
       label: "Editar cadastro",
-      Icon: Pencil,
       detail: pendingSteps(arena).length > 0 && "falta preencher",
     },
-    { href: "/painel/cadastro?editar=mensalistas", label: "Horários fixos", Icon: Repeat },
+    { href: "/painel/cadastro?editar=mensalistas", label: "Horários fixos" },
     {
       href: "/painel/assinatura",
       label: "Mensalidade",
-      Icon: CreditCard,
       detail: paidUntil && `${arena.paidUntil! > Date.now() ? "até" : "venceu"} ${formatDate(paidUntil)}`,
     },
   ];
@@ -38,25 +36,22 @@ export function ArenaMenu({ account, arena }: { account: Account; arena: Arena }
         <div className="mt-4">
           <ShareLink arena={arena} />
         </div>
-        <nav className="mt-5 divide-y border-y">
+        <nav className="mt-6">
           <a href={arenaUrl(arena.slug)} target="_blank" rel="noopener" className={ROW}>
-            <ExternalLink aria-hidden="true" className="size-5 text-muted-foreground" />
-            <span className="flex-1 font-medium">Ver minha página</span>
+            <span className="flex-1 font-semibold">Ver minha página</span>
+            <ExternalLink aria-hidden="true" className="size-5 shrink-0" />
           </a>
-          {links.map(({ href, label, Icon, detail }) => (
+          {links.map(({ href, label, detail }) => (
             // `replace` tira a folha do histórico: voltar cai na agenda, e não nela.
             <Link key={href} href={href} replace className={ROW}>
-              <Icon aria-hidden="true" className="size-5 text-muted-foreground" />
-              <span className="flex-1 font-medium">{label}</span>
-              {detail && <span className="text-sm text-muted-foreground">{detail}</span>}
-              <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
+              <span className="flex-1 font-semibold">{label}</span>
+              {detail && <span className="text-right text-muted-foreground">{detail}</span>}
+              <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
             </Link>
           ))}
         </nav>
-        <div className="mt-2 flex items-center gap-2">
-          <p className="min-w-0 flex-1 text-sm wrap-anywhere text-muted-foreground">
-            Conta: {account.email}
-          </p>
+        <div className="mt-4 flex items-center gap-3">
+          <p className="min-w-0 flex-1 wrap-anywhere text-muted-foreground">Conta: {account.email}</p>
           <SignOutButton />
         </div>
       </SheetBody>

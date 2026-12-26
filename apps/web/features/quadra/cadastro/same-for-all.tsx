@@ -12,10 +12,10 @@ export function SameForAll({
 }) {
   return (
     <OptionGroup legend={legend}>
-      <Option name={legend} checked={value} onChange={() => onChange(true)}>
+      <Option name={legend} className="flex-1 px-2" checked={value} onChange={() => onChange(true)}>
         Igual em todas
       </Option>
-      <Option name={legend} checked={!value} onChange={() => onChange(false)}>
+      <Option name={legend} className="flex-1 px-2" checked={!value} onChange={() => onChange(false)}>
         Muda por quadra
       </Option>
     </OptionGroup>

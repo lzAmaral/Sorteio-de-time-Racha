@@ -1,10 +1,9 @@
 import type { Arena, BillingPlan } from "@racha/contracts";
 import { formatCents, paidPeriod, subscriptionStatus } from "@racha/core";
-import { ArrowLeft, Check } from "lucide-react";
-import Link from "next/link";
+import { Check } from "lucide-react";
 import { useState } from "react";
-import { buttonVariants } from "@/components/ui/button";
 import { Option, OptionGroup } from "@/components/ui/option";
+import { BackBar } from "@/features/quadra/back-bar";
 import { formatDay, formatDaysLeft } from "./format";
 import { PayBar } from "./pay-bar";
 import { PLAN_IDS, planName, PLANS, savingCents } from "./plans";
@@ -40,18 +39,10 @@ export function ChoosePlan({
 
   return (
     <>
-      <header className="flex h-16 items-center">
-        <Link
-          href={backTo}
-          aria-label="Voltar"
-          className={buttonVariants({ variant: "ghost", size: "icon", className: "-ml-3" })}
-        >
-          <ArrowLeft />
-        </Link>
-      </header>
-      <main className="flex-1 pb-8">
+      <BackBar href={backTo}>{arena.name}</BackBar>
+      <main className="flex-1 pt-6 pb-8">
         <Situation arena={arena} now={now} />
-        <OptionGroup legend="Por quanto tempo" className="mt-6">
+        <OptionGroup legend="Por quanto tempo" className="mt-6 [&>legend]:type-title">
           {PLAN_IDS.map((id) => (
             <Option
               key={id}
@@ -60,26 +51,15 @@ export function ChoosePlan({
               checked={id === plan}
               // Durante o envio, o plano é o que foi enviado.
               onChange={() => !isOpening && onChange(id)}
-              className="w-full items-stretch px-4 py-3 text-left"
-              description={
-                savingCents(id) > 0
-                  ? `${formatCents(savingCents(id), { short: true })} a menos que pagar mês a mês`
-                  : undefined
-              }
+              className="w-full items-stretch py-3 text-left"
             >
-              <span className="flex items-baseline justify-between gap-3">
-                {planName(id)}
-                <span className="text-2xl leading-8 font-semibold">
-                  {formatCents(PLANS[id].amountCents, { short: true })}
-                </span>
-              </span>
+              <PlanLine plan={id} />
             </Option>
           ))}
         </OptionGroup>
         <p className="mt-4 text-muted-foreground">
           {isActive ? "Vai valer" : "Pagando hoje, vale"} até{" "}
-          <span className="font-medium text-foreground tabular-nums">{formatDay(endsAt)}</span>. Não
-          renova sozinho{isActive ? "." : ". Se renovar antes do fim, o prazo soma."}
+          <strong className="text-foreground">{formatDay(endsAt)}</strong>. Não renova sozinho{isActive ? "." : ". Se renovar antes do fim, o prazo soma."}
         </p>
       </main>
 
@@ -95,6 +75,28 @@ export function ChoosePlan({
   );
 }
 
+/** Marcador, prazo e valor. A economia só aparece no plano que tem alguma. */
+function PlanLine({ plan }: { plan: BillingPlan }) {
+  const saving = savingCents(plan);
+  return (
+    <span className="flex items-center gap-3">
+      <span
+        aria-hidden="true"
+        className="grid size-6 shrink-0 place-items-center rounded-full border border-current after:size-3 after:rounded-full group-has-checked/option:after:bg-current"
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block type-title">{planName(plan)}</span>
+        {saving > 0 && (
+          <span className="block leading-6 font-normal text-muted-foreground group-has-checked/option:text-selected-foreground">
+            {formatCents(saving, { short: true })} a menos que pagar mês a mês
+          </span>
+        )}
+      </span>
+      <span className="shrink-0 type-title">{formatCents(PLANS[plan].amountCents, { short: true })}</span>
+    </span>
+  );
+}
+
 function Situation({ arena, now }: { arena: Arena; now: number }) {
   const { status, daysLeft } = subscriptionStatus(arena.paidUntil, now);
   const day = arena.paidUntil !== null && formatDay(arena.paidUntil);
@@ -107,7 +109,7 @@ function Situation({ arena, now }: { arena: Arena; now: number }) {
             : `Sua mensalidade vence ${formatDaysLeft(daysLeft)}`
         }
       >
-        <p className="mt-2 text-muted-foreground">
+        <p className="mt-2">
           {status === "vence-logo" && `Está paga até ${day}. `}Se renovar agora, o novo período
           começa no fim deste.
         </p>
@@ -117,7 +119,7 @@ function Situation({ arena, now }: { arena: Arena; now: number }) {
   if (status === "vencida" && arena.publishedAt !== null) {
     return (
       <Heading title="Renove para voltar a receber pedidos">
-        <p className="mt-2 text-muted-foreground">
+        <p className="mt-2">
           A mensalidade venceu em {day}. Sua página abre, mas não aceita pedidos novos. A agenda e
           as reservas continuam funcionando.
         </p>
@@ -126,10 +128,10 @@ function Situation({ arena, now }: { arena: Arena; now: number }) {
   }
   return (
     <Heading title="Assine para publicar sua página">
-      <ul className="mt-3 grid gap-1.5">
+      <ul className="mt-3 grid gap-2">
         {INCLUDED.map((item) => (
           <li key={item} className="flex items-center gap-2">
-            <Check aria-hidden="true" className="size-4.5 shrink-0" /> {item}
+            <Check aria-hidden="true" className="size-5 shrink-0" /> {item}
           </li>
         ))}
       </ul>
@@ -139,7 +141,7 @@ function Situation({ arena, now }: { arena: Arena; now: number }) {
 
 const Heading = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div>
-    <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">{title}</h1>
+    <h1 className="type-display">{title}</h1>
     {children}
   </div>
 );

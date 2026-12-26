@@ -91,14 +91,14 @@ describe("courtDay", () => {
       "20h às 21h",
       "21h às 22h",
       "22h às 23h",
-      "23h às 0h",
-      "0h às 1h",
+      "23h à 0h",
+      "0h à 1h",
     ]);
   });
 
   it("recomeça a conta depois de cada reserva e junta a meia hora que sobra", () => {
     const busy = [between("2026-12-25 19:30", "2026-12-25 21:00")];
-    expect(free(busy)).toEqual(["18h às 19h30", "21h às 22h", "22h às 23h", "23h às 0h", "0h às 1h"]);
+    expect(free(busy)).toEqual(["18h às 19h30", "21h às 22h", "22h às 23h", "23h à 0h", "0h à 1h"]);
   });
 
   it("mostra o buraco de 30 minutos", () => {

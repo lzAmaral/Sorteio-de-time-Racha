@@ -46,12 +46,9 @@ function Subscription({ arena }: { arena: Arena }) {
     return <Paid arena={arena} paidUntil={confirmed} autoPublish={cameToPublish} />;
   }
 
-  const shared = { arena, plan, onPay: () => payment.open(plan), ...payment };
-  if (!order) {
-    return (
-      <ChoosePlan {...shared} onChange={setPlan} backTo={cameToPublish ? "/painel/previa" : "/painel"} />
-    );
-  }
+  const backTo = cameToPublish ? "/painel/previa" : "/painel";
+  const shared = { arena, plan, backTo, onPay: () => payment.open(plan), ...payment };
+  if (!order) return <ChoosePlan {...shared} onChange={setPlan} />;
   if (!purchase || purchase.status === "pendente") {
     return <PayPix {...shared} plan={order.plan} purchase={purchase} />;
   }

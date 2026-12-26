@@ -1,6 +1,6 @@
 import { encode } from "uqr";
 
-/** QR Code do Pix. Carregue sob demanda: quase todo mundo paga no mesmo celular. */
+/** QR code do Pix. Carregue sob demanda: quase todo mundo paga no mesmo celular. */
 export default function QrCode({ text }: { text: string }) {
   const { data, size } = encode(text, { ecc: "M", border: 2 });
   const path = data
@@ -9,10 +9,10 @@ export default function QrCode({ text }: { text: string }) {
   return (
     <svg
       role="img"
-      aria-label="QR Code do Pix"
+      aria-label="QR code do Pix"
       viewBox={`0 0 ${size} ${size}`}
       shapeRendering="crispEdges"
-      className="mx-auto w-full max-w-72 bg-background text-foreground"
+      className="mx-auto w-full max-w-72 rounded-lg bg-background text-foreground"
     >
       <path d={path} fill="currentColor" />
     </svg>

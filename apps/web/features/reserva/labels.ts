@@ -1,13 +1,20 @@
-import { addDays, formatDay, formatLongDate, formatTime, utcToLocal } from "@racha/core";
+import { addDays, formatDate, formatDay, formatLongDate, formatTime, utcToLocal } from "@racha/core";
 
 /** "hoje", "amanhã" ou "qua., 23/12". */
 export const dayLabel = (date: string, now = Date.now()) => formatDay(date, utcToLocal(now).date);
 
 /** "Hoje, terça, 22 de dezembro": o dia por extenso, para conferir. */
-export function fullDayLabel(instant: number, now = Date.now()): string {
+export const fullDayLabel = (instant: number, now = Date.now()) =>
+  writtenDay(instant, formatLongDate, now);
+
+/** "Hoje, ter., 22/12". */
+export const shortDayLabel = (instant: number, now = Date.now()) =>
+  writtenDay(instant, formatDate, now);
+
+function writtenDay(instant: number, write: (date: string) => string, now: number): string {
   const { date } = utcToLocal(instant);
   const day = dayLabel(date, now);
-  const label = day === "hoje" || day === "amanhã" ? `${day}, ${formatLongDate(date)}` : formatLongDate(date);
+  const label = day === "hoje" || day === "amanhã" ? `${day}, ${write(date)}` : write(date);
   return label[0]!.toUpperCase() + label.slice(1);
 }
 

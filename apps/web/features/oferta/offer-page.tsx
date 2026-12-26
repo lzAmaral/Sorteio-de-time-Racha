@@ -1,9 +1,11 @@
 import { formatCents } from "@racha/core";
-import { Check, ChevronDown } from "lucide-react";
+import { Hero } from "@/components/hero";
+import { QuestionList } from "@/components/question-list";
+import { ActionBar } from "@/components/ui/action-bar";
 import { buttonVariants } from "@/components/ui/button";
 import { PLAN_IDS, planName, PLANS, savingCents } from "@/features/assinatura/plans";
 import { Support } from "@/features/assinatura/support";
-import { BrandHeader } from "@/features/quadra/brand-header";
+import { cn } from "@/lib/utils";
 import { Demo } from "./demo";
 import { OfferSeen } from "./offer-seen";
 import { MONTHLY_PRICE } from "./price";
@@ -11,36 +13,41 @@ import { SellerInfo, SiteFooter } from "./site-footer";
 
 /*
  * A página para donos de quadra. Quem chega veio de uma conversa, pelo celular: a primeira tela
- * diz o que é, quanto custa e o que fazer. O resto responde a dúvidas de quem quer ler mais.
+ * diz o que é, quanto custa e o que fazer, e a demonstração vem logo depois. O resto responde a
+ * dúvidas de quem quer ler mais.
  *
  * Sai pronta do build. JavaScript, só o da demonstração e o da contagem de visitas. Só entra
  * aqui o que o produto já faz.
  */
 
-const INCLUDED: { title: string; body: string }[] = [
+const CHANGES: { title: string; body: string }[] = [
   {
-    title: "Página da sua quadra",
-    body: "Horários livres e preços em um link, para pôr no Instagram e mandar no WhatsApp.",
+    title: "Um link com os horários livres",
+    body: "Com os preços, para pôr no Instagram e mandar no WhatsApp.",
   },
   {
-    title: "Agenda no celular",
-    body: "Pedidos, reservas e horários vagos do dia em uma tela só.",
+    title: "Reserva só vale com o seu sim",
+    body: "O pedido tem prazo. Se ele passar, o horário volta a ficar livre.",
   },
   {
     title: "Pix direto para você",
     body: "O cliente copia o código com o valor certo e paga na sua chave.",
   },
   {
+    title: "Agenda no seu celular",
+    body: "Pedidos, reservas e horários vagos do dia em uma tela só. O mesmo horário não sai para duas pessoas.",
+  },
+  {
+    title: "Quem liga também entra",
+    body: "Você anota a reserva do telefone, e o horário sai da página na mesma hora.",
+  },
+  {
     title: "Mensalista com horário fixo",
     body: "Você cadastra uma vez, e o horário não aparece mais como livre.",
   },
   {
-    title: "Sem reserva em dobro",
-    body: "O mesmo horário não sai para duas pessoas.",
-  },
-  {
-    title: "Até 5 quadras",
-    body: "Todas na mesma página e na mesma agenda, pelo mesmo preço.",
+    title: "Lista de presença e sorteio dos times",
+    body: "O grupo do cliente usa de graça, e a lista tem o caminho de volta para a sua página.",
   },
 ];
 
@@ -99,41 +106,91 @@ const QUESTIONS: { question: string; answer: string }[] = [
   },
 ];
 
-const HEADING = "text-2xl leading-tight font-semibold tracking-tight text-balance";
-
 export function OfferPage() {
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="bg-background">
       <OfferSeen />
-      <div className="mx-auto max-w-5xl px-4">
-        <BrandHeader>
-          <a href="/painel" className={buttonVariants({ variant: "ghost", className: "-mr-3" })}>
-            Entrar
-          </a>
-        </BrandHeader>
-        <main className="grid gap-14 pb-14 lg:gap-20 lg:pb-20">
-          <Hero />
-          <Demonstration />
-          <div className="grid gap-14 lg:grid-cols-2 lg:gap-16">
-            <Included />
-            <Price />
-          </div>
-          <Questions />
-          <Start />
-        </main>
-        <SiteFooter>
+      <main>
+        <Hero
+          title="Chega de responder “tem horário hoje?”"
+          action={
+            <a href="/painel" className={buttonVariants({ variant: "court", className: "-mr-4" })}>
+              Entrar
+            </a>
+          }
+        >
+          O cliente vê os horários livres da sua quadra e pede pelo link. Você só confirma.
+        </Hero>
+        <Demonstration />
+        <Changes />
+        <Price />
+        <Questions />
+        <Start />
+      </main>
+      <div className="px-4">
+        <SiteFooter current="/quadras" className="mx-auto max-w-5xl max-lg:-mx-4 lg:px-0">
           <SellerInfo />
         </SiteFooter>
       </div>
+      <ActionBar className="mx-0">
+        <div className="mx-auto flex w-full max-w-5xl items-center gap-3 lg:justify-end lg:gap-6">
+          <p>
+            <span className="type-display block leading-8 whitespace-nowrap">{MONTHLY_PRICE}</span>
+            <span className="block leading-5 text-muted-foreground">por mês</span>
+          </p>
+          <a
+            href="/painel"
+            className={cn(buttonVariants({ size: "lg" }), "flex-1 px-4 lg:flex-none lg:px-6")}
+          >
+            Montar minha página
+          </a>
+        </div>
+      </ActionBar>
     </div>
   );
 }
 
-const Steps = ({ steps, className }: { steps: readonly string[]; className: string }) => (
-  <ol className={`gap-3 ${className}`}>
+/** Uma faixa da página, de borda a borda. No computador, o título fica ao lado do conteúdo. */
+function Band({
+  id,
+  title,
+  hasSmallTitle = false,
+  aside,
+  className,
+  children,
+}: {
+  id: string;
+  title: string;
+  /** No celular, deixa o conteúdo subir para a primeira tela. */
+  hasSmallTitle?: boolean;
+  /** Embaixo do título. */
+  aside?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className={cn("px-4 py-8 lg:py-16", className)}>
+      <div className="mx-auto grid max-w-5xl grid-cols-1 gap-4 lg:grid-cols-[1fr_28rem] lg:gap-16">
+        <div className="lg:sticky lg:top-16 lg:self-start">
+          <h2
+            id={id}
+            className={cn("text-balance", hasSmallTitle ? "type-title lg:type-display" : "type-display")}
+          >
+            {title}
+          </h2>
+          {aside}
+        </div>
+        <div className="min-w-0">{children}</div>
+      </div>
+    </section>
+  );
+}
+
+const Steps = ({ steps, className }: { steps: readonly string[]; className?: string }) => (
+  <ol className={cn("gap-3", className)}>
     {steps.map((step, i) => (
-      <li key={step} className="flex gap-3 leading-snug">
-        <span aria-hidden="true" className="w-4 shrink-0 font-semibold tabular-nums">
+      <li key={step} className="flex gap-3">
+        <span aria-hidden="true" className="w-4 shrink-0 font-semibold">
           {i + 1}
         </span>
         {step}
@@ -142,160 +199,93 @@ const Steps = ({ steps, className }: { steps: readonly string[]; className: stri
   </ol>
 );
 
-const BuildButton = () => (
-  <a href="/painel" className={buttonVariants({ size: "lg", className: "w-full" })}>
-    Montar minha página
-  </a>
-);
-
-/** O que é, quanto custa e o que fazer, sem rolar a tela. */
-function Hero() {
-  return (
-    <section className="grid gap-6 pt-3 lg:grid-cols-[1fr_20rem] lg:items-end lg:gap-16 lg:pt-10">
-      <div>
-        <h1 className="text-[2rem] leading-[1.1] font-semibold tracking-tight text-balance lg:text-6xl">
-          Chega de responder “tem horário hoje?”
-        </h1>
-        <p className="mt-4 text-lg leading-snug text-pretty text-muted-foreground lg:max-w-xl lg:text-xl">
-          O cliente vê os horários livres da sua quadra e pede pelo link. Você só confirma.
-        </p>
-      </div>
-      <div className="grid gap-3">
-        <p className="leading-tight">
-          <span className="text-2xl font-semibold tabular-nums">{MONTHLY_PRICE} por mês</span>
-          <span className="block text-muted-foreground">Sem comissão sobre as reservas</span>
-        </p>
-        <BuildButton />
-        <p className="text-muted-foreground">Montar é grátis. Você só paga para publicar.</p>
-      </div>
-    </section>
-  );
-}
-
 function Demonstration() {
   return (
-    <section
-      aria-labelledby="teste"
-      className="grid gap-5 border-t pt-10 lg:grid-cols-[1fr_26rem] lg:gap-16 lg:pt-14"
+    <Band
+      id="teste"
+      title="Toque como se fosse seu cliente"
+      hasSmallTitle
+      aside={<Steps steps={DEMO_STEPS} className="mt-6 hidden lg:grid" />}
     >
-      <div className="lg:sticky lg:top-14 lg:self-start">
-        <h2 id="teste" className={HEADING}>
-          Teste agora, como se fosse seu cliente
-        </h2>
-        <p className="mt-2 text-lg leading-snug text-pretty text-muted-foreground lg:max-w-md">
-          Escolha um horário e veja o pedido chegar na agenda do dono.
-        </p>
-        <Steps steps={DEMO_STEPS} className="mt-8 hidden max-w-md lg:grid" />
-      </div>
-      <div className="min-w-0">
-        <Demo />
-        <p className="mt-2 text-sm text-muted-foreground">
-          Quadra, nomes e valores são inventados. Nada do que você tocar é enviado.
-        </p>
-      </div>
-    </section>
+      <Demo />
+      <p className="mt-3 text-muted-foreground">
+        Quadra, nomes e valores são inventados. Nada do que você tocar é enviado.
+      </p>
+    </Band>
   );
 }
 
-function Included() {
+function Changes() {
   return (
-    <section aria-labelledby="incluido">
-      <h2 id="incluido" className={HEADING}>
-        O que está incluído
-      </h2>
-      <ul className="mt-5 grid gap-4">
-        {INCLUDED.map(({ title, body }) => (
-          <li key={title} className="flex gap-3 leading-snug">
-            <Check aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-            <div>
-              <h3 className="font-semibold">{title}</h3>
-              <p className="mt-0.5 text-muted-foreground">{body}</p>
-            </div>
+    <Band id="muda" title="O que muda na sua semana" className="bg-muted">
+      <ul className="divide-y divide-divider">
+        {CHANGES.map(({ title, body }) => (
+          <li key={title} className="py-3 first:pt-0 last:pb-0">
+            <h3 className="font-semibold">{title}</h3>
+            <p className="text-pretty text-muted-foreground">{body}</p>
           </li>
         ))}
       </ul>
-    </section>
+    </Band>
   );
 }
 
 function Price() {
   return (
-    <section aria-labelledby="preco">
-      <h2 id="preco" className={HEADING}>
-        Quanto custa
-      </h2>
-      <dl className="mt-5 divide-y rounded-lg border">
+    <Band id="preco" title="Quanto custa">
+      <dl className="grid gap-2">
         {PLAN_IDS.map((id) => (
-          <div key={id} className="flex items-baseline justify-between gap-3 px-4 py-4">
-            <dt className="leading-snug font-medium text-balance">
-              {planName(id)}
+          <div
+            key={id}
+            className="flex min-h-14 items-center justify-between gap-3 rounded-lg border px-4 py-3"
+          >
+            <dt>
+              <span className="type-title block">{planName(id)}</span>
               {savingCents(id) > 0 && (
-                <span className="block font-normal text-muted-foreground">
+                <span className="block text-muted-foreground">
                   {formatCents(savingCents(id), { short: true })} a menos que mês a mês
                 </span>
               )}
             </dt>
-            <dd className="shrink-0 text-2xl font-semibold tabular-nums">
+            <dd className="type-title shrink-0">
               {formatCents(PLANS[id].amountCents, { short: true })}
             </dd>
           </div>
         ))}
       </dl>
-      <p className="mt-4 leading-snug text-muted-foreground">
-        Você paga adiantado, por Pix, e não renova sozinho. Valem os{" "}
+      <p className="mt-4 text-pretty">
+        Sem comissão sobre as reservas. O preço vale para até 5 quadras, na mesma página e na mesma
+        agenda.
+      </p>
+      <p className="mt-3 text-pretty text-muted-foreground">
+        Montar é grátis. Você só paga para publicar: adiantado, por Pix, e não renova sozinho. Valem
+        os{" "}
         <a href="/termos" className="text-link underline underline-offset-4">
           termos de uso
         </a>
         .
       </p>
-    </section>
+    </Band>
   );
 }
 
 function Questions() {
   return (
-    <section aria-labelledby="duvidas" className="border-t pt-10 lg:grid lg:grid-cols-[1fr_2fr] lg:gap-16 lg:pt-14">
-      <h2 id="duvidas" className={HEADING}>
-        Dúvidas de quem tem quadra
-      </h2>
-      <div className="mt-3 divide-y lg:mt-0">
-        {QUESTIONS.map(({ question, answer }) => (
-          <details key={question} className="group">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-sm py-3 leading-snug font-medium outline-none marker:content-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-              {question}
-              <ChevronDown
-                aria-hidden="true"
-                className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
-              />
-            </summary>
-            <p className="pb-4 text-pretty text-muted-foreground lg:max-w-prose">{answer}</p>
-          </details>
-        ))}
-      </div>
-    </section>
+    <Band id="duvidas" title="Dúvidas de quem tem quadra" className="border-t">
+      <QuestionList questions={QUESTIONS} />
+    </Band>
   );
 }
 
 function Start() {
   return (
-    <section
-      aria-labelledby="comecar"
-      className="grid gap-6 border-t pt-10 lg:grid-cols-[1fr_20rem] lg:items-end lg:gap-16 lg:pt-14"
-    >
-      <div>
-        <h2 id="comecar" className={HEADING}>
-          Para começar
-        </h2>
-        <Steps steps={FIRST_STEPS} className="mt-4 grid" />
-      </div>
-      <div className="grid gap-3">
-        <BuildButton />
-        <Support
-          label="Tirar uma dúvida"
-          message="Oi! Tenho uma quadra e quero saber mais sobre o VaiTerRacha."
-          otherwise="Ficou com dúvida? Chame quem te apresentou o VaiTerRacha."
-        />
-      </div>
-    </section>
+    <Band id="comecar" title="Para começar" className="pt-0 lg:pt-0">
+      <Steps steps={FIRST_STEPS} className="mb-6 grid" />
+      <Support
+        label="Tirar uma dúvida"
+        message="Oi! Tenho uma quadra e quero saber mais sobre o VaiTerRacha."
+        otherwise="Ficou com dúvida? Chame quem te apresentou o VaiTerRacha."
+      />
+    </Band>
   );
 }

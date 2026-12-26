@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ComponentType } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -52,21 +53,23 @@ function Opening({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end bg-black/45" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end bg-foreground/60" onClick={onClose}>
       <div
         role="status"
-        className="mx-auto grid min-h-40 w-full max-w-md place-items-center gap-3 rounded-t-xl bg-background p-4 text-center"
+        className="mx-auto grid min-h-40 w-full max-w-md content-center gap-3 rounded-t-xl bg-background p-4"
         onClick={(event) => event.stopPropagation()}
       >
         {isLate ? (
           <>
-            <p>Sem internet para abrir. Confira a conexão.</p>
-            <Button variant="outline" onClick={onRetry}>
+            <Alert variant="destructive" title="Sem internet para abrir">
+              Confira a conexão.
+            </Alert>
+            <Button size="lg" variant="outline" onClick={onRetry}>
               Tentar de novo
             </Button>
           </>
         ) : (
-          "Abrindo…"
+          <p className="text-center text-muted-foreground">Abrindo…</p>
         )}
       </div>
     </div>

@@ -23,7 +23,7 @@ const SUMMARY = [
  */
 export default function TermosPage() {
   return (
-    <LegalPage title="Termos de uso" summary={SUMMARY}>
+    <LegalPage path="/termos" title="Termos de uso" summary={SUMMARY}>
       <Section title="O que é o VaiTerRacha">
         <p>
           É um site com três partes: o sorteio de times, a página em que o cliente pede um horário e a

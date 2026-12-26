@@ -9,18 +9,15 @@ import {
 import type { Arena, Booking, RecurringBookingInput, RecurringBookingResult } from "@racha/contracts";
 import {
   addDays,
-  bookingPriceCents,
   dayStarts,
   formatCents,
   formatDate,
-  formatDay,
   formatTime,
   formatTimeRange,
   formatWeekly,
   longestDuration,
   occupiesCourt,
   parseCents,
-  ScheduleError,
   weekdayOf,
 } from "@racha/core";
 import type { DayStart, Weekday } from "@racha/core";
@@ -40,7 +37,7 @@ import { formatPhone } from "@/features/quadra/format";
 import { api, isApiError, messageOf } from "@/lib/api";
 import { refreshAgenda, showBooking, useAgenda, windowOf } from "./data";
 import { keepForm } from "./form-draft";
-import { capitalized, courtName, openingHoursOf, statusNow } from "./model";
+import { capitalized, courtName, longDay, openingHoursOf, statusNow, tablePriceCents } from "./model";
 import { useReleases } from "./releases";
 import { SheetBody, SheetFooter, SheetHeader } from "./sheet";
 
@@ -213,7 +210,7 @@ export function BookingForm({
   // No horário fixo, a data ocupada aparece depois, com todas as outras.
   const longest = startsAt === null || isWeekly ? Infinity : longestDuration(startsAt, busy);
 
-  const tablePrice = priceFor(court.priceRules, startsAt, durationMinutes);
+  const tablePrice = startsAt === null ? null : tablePriceCents(court, startsAt, durationMinutes);
   const [ownPrice, setOwnPrice] = useState(start.price !== undefined);
   // O valor segue a tabela até a pessoa escrever o dela.
   useEffect(() => {
@@ -349,7 +346,7 @@ export function BookingForm({
     <form ref={formRef} noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
       <SheetHeader>{onlyWeekly ? "Horário fixo" : "Nova reserva"}</SheetHeader>
       <SheetBody>
-        <FieldGroup className="gap-4">
+        <FieldGroup>
           {isPlaceOpen ? (
             <Place
               arena={arena}
@@ -368,26 +365,40 @@ export function BookingForm({
             />
           ) : (
             chosen && (
-              <div className="flex items-center justify-between gap-3">
-                <p className="min-w-0 leading-snug">
-                  <span className="block text-lg font-medium tabular-nums">
-                    {capitalized(formatDay(date, today))},{" "}
+              <div className="flex items-start justify-between gap-4 rounded-lg bg-muted p-4">
+                <div className="min-w-0">
+                  <p className="type-title">
                     {formatTimeRange({
                       startsAt: chosen.startsAt,
                       endsAt: chosen.startsAt + durationMinutes * MINUTE_MS,
                     })}
-                  </span>
-                  <span className="block wrap-anywhere text-muted-foreground">
-                    {court.name}
-                    {chosen.date !== date && ` · madrugada de ${formatDate(chosen.date)}`}
-                  </span>
-                </p>
-                <Button type="button" variant="outline" className="px-3" onClick={() => setPlaceOpen(true)}>
+                  </p>
+                  <p className="wrap-anywhere">
+                    {longDay(date, today)}
+                    {chosen.date !== date && ` (madrugada de ${formatDate(chosen.date)})`}
+                    {"\u00a0"}· {court.name}
+                  </p>
+                </div>
+                <Button type="button" variant="link" onClick={() => setPlaceOpen(true)}>
                   Mudar
                 </Button>
               </div>
             )
           )}
+
+          <OptionGroup legend="Duração" scroll>
+            {[...new Set([...DURATIONS, durationMinutes])].sort((a, b) => a - b).map((minutes) => (
+              <Option
+                key={minutes}
+                name="duracao"
+                checked={minutes === durationMinutes}
+                disabled={minutes > longest}
+                onChange={() => setValue("durationMinutes", minutes)}
+              >
+                {durationName(minutes)}
+              </Option>
+            ))}
+          </OptionGroup>
 
           <Field data-invalid={!!errors.customerName}>
             <FieldLabel htmlFor="customerName">Nome</FieldLabel>
@@ -405,20 +416,6 @@ export function BookingForm({
             />
             <FieldError id="customerName-error">{errors.customerName?.message}</FieldError>
           </Field>
-
-          <OptionGroup legend="Duração" scroll>
-            {[...new Set([...DURATIONS, durationMinutes])].sort((a, b) => a - b).map((minutes) => (
-              <Option
-                key={minutes}
-                name="duracao"
-                checked={minutes === durationMinutes}
-                disabled={minutes > longest}
-                onChange={() => setValue("durationMinutes", minutes)}
-              >
-                {durationName(minutes)}
-              </Option>
-            ))}
-          </OptionGroup>
 
           {!onlyWeekly && (
             <OptionGroup legend="Repetir">
@@ -500,31 +497,71 @@ export function BookingForm({
               <FieldError>{errors.note?.message}</FieldError>
             </Field>
           ) : (
-            <Button type="button" variant="ghost" className="-my-1 -ml-4 w-fit" onClick={() => setHasNote(true)}>
-              Pôr observação
+            <Button type="button" variant="link" className="w-fit" onClick={() => setHasNote(true)}>
+              Escrever uma observação
             </Button>
           )}
         </FieldGroup>
       </SheetBody>
-      <SheetFooter>
+      <SheetFooter className="gap-3 border-t bg-muted">
         {failure !== undefined && (
-          <Alert variant="destructive">
-            {signedOut
-              ? (signInProblem ?? "Você saiu da conta. Entre de novo: o que você digitou fica guardado.")
-              : isApiError(failure, "request_id_reused")
-                ? "O envio anterior tinha dado certo. Confira na agenda; para criar mais esta, toque de novo."
-                : messageOf(failure)}
-          </Alert>
+          <Alert variant="destructive" {...problemOf(failure, signInProblem)} />
         )}
         {signedOut ? (
           <GoogleButton onError={setSignInProblem} />
         ) : (
-          <Button type="submit" size="lg" loading={isSubmitting}>
-            {isSubmitting ? "Salvando…" : isWeekly ? "Criar horário fixo" : "Reservar"}
-          </Button>
+          <div className="flex items-center justify-between gap-3">
+            {startsAt === null ? (
+              <p className="text-muted-foreground">Escolha a hora</p>
+            ) : (
+              <PriceSummary text={values.price} tablePrice={tablePrice} isWeekly={isWeekly} />
+            )}
+            <Button type="submit" size="lg" loading={isSubmitting}>
+              {isSubmitting ? "Salvando…" : isWeekly ? "Criar horário fixo" : "Reservar"}
+            </Button>
+          </div>
         )}
       </SheetFooter>
     </form>
+  );
+}
+
+/** O que dizer de um envio que falhou. */
+function problemOf(failure: unknown, signInProblem?: string): { title: string; children: string } {
+  if (isApiError(failure, "unauthenticated")) {
+    return {
+      title: "Você saiu da conta",
+      children: signInProblem ?? "Entre de novo: o que você digitou fica guardado.",
+    };
+  }
+  if (isApiError(failure, "request_id_reused")) {
+    return {
+      title: "O envio anterior tinha dado certo",
+      children: "Confira na agenda. Para criar mais esta, toque de novo.",
+    };
+  }
+  return { title: "Não deu para reservar", children: messageOf(failure) };
+}
+
+/** O valor que vai ser gravado, à vista mesmo com o campo fora da tela. */
+function PriceSummary({
+  text,
+  tablePrice,
+  isWeekly,
+}: {
+  text: string;
+  tablePrice: number | null;
+  isWeekly: boolean;
+}) {
+  const priceCents = text.trim() === "" ? tablePrice : parseCents(text);
+  if (priceCents === null) return <p className="text-muted-foreground">Falta o valor</p>;
+  return (
+    <p className="min-w-0">
+      <span className="type-display block whitespace-nowrap">{formatCents(priceCents)}</span>
+      <span className="block text-muted-foreground">
+        {isWeekly ? "cada dia" : priceCents === tablePrice ? "pela sua tabela" : "valor combinado"}
+      </span>
+    </p>
   );
 }
 
@@ -604,7 +641,7 @@ function Place({
               type="date"
               value={date}
               onChange={({ target }) => target.value && move({ date: target.value })}
-              className="px-2.5"
+              className="px-3"
             />
           </Field>
         )}
@@ -713,18 +750,18 @@ function Conflicts({
             : `${taken.length} datas já estão ocupadas`}
       </SheetHeader>
       <SheetBody>
-        <p className="text-muted-foreground">
+        <p className="wrap-anywhere">
           {capitalized(formatWeekly(body.weekday))}, {formatTime(body.time)}, {body.customerName}
         </p>
         {free > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-2">
+          <ul className="mt-4 flex flex-wrap items-center gap-2">
             {taken.slice(0, VISIBLE_CONFLICTS).map(({ date }) => (
-              <li key={date} className="rounded-lg bg-destructive-bg px-2.5 py-1.5 text-destructive tabular-nums">
+              <li key={date} className="rounded-sm bg-destructive-bg px-2 py-1 text-destructive">
                 {formatDate(date)}
               </li>
             ))}
             {taken.length > VISIBLE_CONFLICTS && (
-              <li className="px-1 py-1.5 text-destructive">e mais {taken.length - VISIBLE_CONFLICTS}</li>
+              <li className="text-destructive">e mais {taken.length - VISIBLE_CONFLICTS}</li>
             )}
           </ul>
         )}
@@ -740,7 +777,7 @@ function Conflicts({
             {isSaving ? "Salvando…" : free === 1 ? "Criar na data livre" : `Criar nas ${free} datas livres`}
           </Button>
         )}
-        <Button size="lg" variant={free > 0 ? "ghost" : "outline"} disabled={isSaving} onClick={onBack}>
+        <Button size="lg" variant="outline" disabled={isSaving} onClick={onBack}>
           Mudar o horário
         </Button>
       </SheetFooter>
@@ -760,7 +797,7 @@ export function WeeklyCreated({
     <>
       <SheetHeader>Horário fixo criado</SheetHeader>
       <SheetBody>
-        <p className="font-medium wrap-anywhere">
+        <p className="font-semibold wrap-anywhere">
           {capitalized(formatWeekly(body.weekday))}, {formatTime(body.time)}, {body.customerName}
         </p>
         <p role="status" className="mt-1">
@@ -775,19 +812,4 @@ export function WeeklyCreated({
       </SheetFooter>
     </>
   );
-}
-
-/** Pela tabela da quadra, ou nulo se algum trecho não tem preço. */
-function priceFor(
-  priceRules: Arena["courts"][number]["priceRules"],
-  startsAt: number | null,
-  durationMinutes: number,
-): number | null {
-  if (startsAt === null) return null;
-  try {
-    return bookingPriceCents({ priceRules, startsAt, durationMinutes });
-  } catch (error) {
-    if (error instanceof ScheduleError) return null;
-    throw error;
-  }
 }

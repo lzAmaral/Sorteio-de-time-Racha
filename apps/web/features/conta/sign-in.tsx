@@ -1,69 +1,119 @@
 "use client";
 
+import { formatCents } from "@racha/core";
+import { cn } from "cn";
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
+import { SlotRow } from "@/components/ui/slot-row";
 import { messageOf } from "@/lib/api";
 import { isInAppBrowser, signInWithGoogle, takeSignInError } from "./session";
+
+/** O botão principal em cima do azul: branco, com o anel de foco também branco. */
+const ON_COURT =
+  "border-transparent text-foreground focus-visible:ring-primary-foreground focus-visible:ring-offset-primary";
 
 /** Entrada do painel, mostrada na própria tela que a pessoa tentou abrir. */
 export function SignIn({ problem }: { problem?: string }) {
   const [error, setError] = useState(problem);
   const [notice, setNotice] = useState<string>();
-  // O HTML é estático: o aparelho só é conhecido depois que a página abre.
-  const [inApp, setInApp] = useState(false);
+  // Esta tela só aparece depois da resposta da API: o aparelho já é conhecido.
+  const [inApp] = useState(isInAppBrowser);
 
   useEffect(() => {
-    setInApp(isInAppBrowser());
     const returned = takeSignInError();
     if (returned?.isFailure) setError(returned.message);
-    else setNotice(returned?.message);
+    else if (returned) setNotice(returned.message);
   }, []);
 
+  const alert = (error ?? notice) && (
+    <Alert
+      variant={error ? "destructive" : "default"}
+      title="Você ainda não entrou"
+      className="text-foreground"
+    >
+      {error ?? notice}
+    </Alert>
+  );
+
   return (
-    <main className="flex flex-1 flex-col justify-center gap-6 pb-16">
-      <div>
-        <h1 className="text-3xl leading-tight font-semibold tracking-tight text-balance">
-          Sua quadra alugada pelo celular
-        </h1>
-        <p className="mt-3 text-lg leading-snug text-muted-foreground">
-          O cliente escolhe o horário no seu link e você só confirma.
-        </p>
-      </div>
-
-      {error ? <Alert variant="destructive">{error}</Alert> : notice && <Alert>{notice}</Alert>}
-
+    <main className="-mx-4 flex flex-1 flex-col gap-6 bg-primary px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-primary-foreground">
+      <p className="font-semibold">VaiTerRacha para quadras</p>
       {inApp ? (
-        <OpenInBrowser onError={setError} />
+        <OpenInBrowser alert={alert} onError={setError} />
       ) : (
-        <div className="grid gap-3">
-          <GoogleButton onError={setError} />
-          <p className="text-center text-muted-foreground">
-            Montar a página é grátis. Você só paga para publicar.
-          </p>
-        </div>
+        <>
+          <Sample />
+          <div>
+            <h1 className="type-hero text-balance">Sua quadra alugada pelo celular</h1>
+            <p className="mt-3">O cliente escolhe o horário no seu link e você só confirma.</p>
+          </div>
+          {alert}
+          <div className="grid gap-3">
+            <GoogleButton variant="outline" className={ON_COURT} onError={setError} />
+            <p className="text-center text-balance">
+              Montar a página é grátis. Você só paga para publicar.
+            </p>
+          </div>
+        </>
       )}
     </main>
   );
 }
 
+/** Um pedaço da agenda: mostra o que é, antes de explicar. Em tela baixa, dá lugar ao botão. */
+const Sample = () => (
+  <div aria-hidden="true" className="my-auto grid gap-1 text-foreground [@media(height<42rem)]:hidden">
+    <SlotRow
+      variant="booked"
+      time="18h"
+      label="Pelada do Tonho"
+      aside="Pago"
+      className="border-transparent"
+    />
+    <SlotRow
+      variant="booked"
+      time="19h"
+      label="Marcos Vinícius"
+      aside="Pediu agora"
+      className="border-selected bg-selected text-selected-foreground"
+    />
+    <SlotRow variant="free" time="20h30" label="Livre" aside={formatCents(14_000, { short: true })} />
+  </div>
+);
+
 /** O Google recusa o login dentro de outro aplicativo, e a tela de erro dele não ajuda. */
-function OpenInBrowser({ onError }: { onError: (message?: string) => void }) {
+function OpenInBrowser({
+  alert,
+  onError,
+}: {
+  alert: React.ReactNode;
+  onError: (message?: string) => void;
+}) {
   return (
-    <div className="grid gap-4">
+    <>
       <div>
-        <h2 className="text-lg font-semibold">Abra no navegador para entrar</h2>
-        <p className="mt-1 text-muted-foreground">
-          O Google não deixa entrar por dentro do WhatsApp ou do Instagram. Copie o link e cole
-          no Chrome ou no Safari.
+        <h1 className="type-display text-balance">Abra no navegador para entrar</h1>
+        <p className="mt-2">
+          O Google não deixa entrar por dentro do WhatsApp ou do Instagram. Copie o link e cole no
+          Chrome ou no Safari.
         </p>
       </div>
-      <CopyButton size="lg" text={window.location.href}>
-        Copiar link
-      </CopyButton>
-      <GoogleButton variant="ghost" onError={onError} label="Tentar entrar por aqui" />
-    </div>
+      {alert}
+      {/* A cor do texto vale para o link que aparece quando o aplicativo não deixa copiar. */}
+      <div className="grid gap-2 text-foreground">
+        <CopyButton size="lg" variant="outline" className={ON_COURT} text={window.location.href}>
+          Copiar link
+        </CopyButton>
+        <GoogleButton
+          variant="court"
+          className="border-primary-foreground"
+          onError={onError}
+          label="Tentar entrar por aqui"
+        />
+      </div>
+    </>
   );
 }
 
@@ -71,10 +121,12 @@ export function GoogleButton({
   onError,
   label = "Entrar com Google",
   variant = "default",
+  className,
 }: {
   onError: (message?: string) => void;
   label?: string;
-  variant?: "default" | "ghost";
+  variant?: "default" | "outline" | "court";
+  className?: string;
 }) {
   const [opening, setOpening] = useState(false);
 
@@ -97,8 +149,14 @@ export function GoogleButton({
   }
 
   return (
-    <Button size="lg" variant={variant} className="w-full" loading={opening} onClick={enter}>
-      {variant === "default" && <GoogleMark />}
+    <Button
+      size="lg"
+      variant={variant}
+      className={cn("w-full", className)}
+      loading={opening}
+      onClick={enter}
+    >
+      {variant !== "court" && <GoogleMark />}
       {opening ? "Abrindo o Google…" : label}
     </Button>
   );

@@ -29,14 +29,14 @@ export function AlreadyPaid({
 
   if (!isOpen) {
     return (
-      <Button variant="link" className="mt-4 -ml-4 underline" onClick={check}>
+      <Button variant="link" onClick={check}>
         Já paguei e não mudou
       </Button>
     );
   }
   return (
-    <section aria-live="polite" className="mt-6 grid gap-3 rounded-lg bg-muted p-4">
-      <h2 className="font-semibold">
+    <section aria-live="polite" className="grid w-full gap-3 rounded-lg bg-muted p-4">
+      <h2 className="type-title">
         {isChecking ? "Conferindo o pagamento…" : "O pagamento ainda não chegou"}
       </h2>
       <p>
@@ -46,7 +46,7 @@ export function AlreadyPaid({
       <Button size="lg" variant="outline" loading={isChecking} onClick={check}>
         {isChecking ? "Conferindo…" : "Conferir de novo"}
       </Button>
-      <p className="font-medium">Passou de 10 minutos?</p>
+      <p className="font-semibold">Passou de 10 minutos?</p>
       <Support
         otherwise="Mostre o comprovante a quem te apresentou o VaiTerRacha."
         label="Mandar comprovante"

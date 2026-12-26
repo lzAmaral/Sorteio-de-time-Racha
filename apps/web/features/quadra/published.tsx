@@ -1,5 +1,5 @@
 import type { Arena } from "@racha/contracts";
-import { Check } from "lucide-react";
+import { cn } from "cn";
 import Link from "next/link";
 import { useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -19,26 +19,18 @@ export function Published({
     window.scrollTo(0, 0);
   }, []);
   return (
-    <main className="flex flex-1 flex-col justify-center gap-6 pb-16">
+    <main className="grid flex-1 content-start gap-6 pt-6 pb-8">
       <div>
+        <Badge variant="success">{paidUntil ? "Pagamento confirmado" : "No ar"}</Badge>
+        <h1 className="mt-3 type-display">Sua página está no ar</h1>
+        <p className="mt-1">Mande o link para os seus clientes e coloque no perfil do Instagram.</p>
         {paidUntil && (
-          <p className="mb-4 flex flex-wrap items-center gap-2 tabular-nums">
-            <Badge variant="success">
-              <Check /> Pagamento confirmado
-            </Badge>
-            Mensalidade paga até {paidUntil}
-          </p>
+          <p className="mt-1 text-muted-foreground">Mensalidade paga até {paidUntil}.</p>
         )}
-        <h1 className="text-3xl leading-tight font-semibold tracking-tight">
-          Sua página está no ar
-        </h1>
-        <p className="mt-2 text-lg text-muted-foreground">
-          Mande o link para os seus clientes e coloque no perfil do Instagram.
-        </p>
       </div>
       <ShareLink arena={arena} />
-      <Link href="/painel" className={buttonVariants({ variant: "ghost", size: "lg" })}>
-        Ir para o início
+      <Link href="/painel" className={cn(buttonVariants({ variant: "link" }), "justify-self-start")}>
+        Ir para a agenda
       </Link>
     </main>
   );

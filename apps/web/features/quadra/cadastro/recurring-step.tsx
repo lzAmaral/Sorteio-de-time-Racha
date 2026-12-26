@@ -4,15 +4,15 @@ import type { Arena, Booking } from "@racha/contracts";
 import {
   addDays,
   formatCents,
-  formatTime,
+  formatHours,
   formatTimeRange,
   formatWeekly,
   occupiesCourt,
   weekdayOf,
 } from "@racha/core";
-import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { WeeklyResult } from "@/features/agenda/booking-form";
 import { useNow } from "@/features/agenda/clock";
@@ -21,6 +21,7 @@ import { LazySheet } from "@/features/agenda/lazy-sheet";
 import { capitalized, courtName, dateOf, todayOf } from "@/features/agenda/model";
 import { messageOf } from "@/lib/api";
 import type { OpenedRecurring, Recurring } from "./recurring-sheet";
+import { RemoveButton } from "./remove-button";
 import { StepForm } from "./step-form";
 import type { StepProps } from "./use-step-form";
 
@@ -51,57 +52,54 @@ export function RecurringStep({ accountId, arena, isEditing, onDone, onBack }: S
         onBack={onBack}
         onSave={async () => onDone()}
       >
-        <div className="grid gap-4">
+        <div className="grid gap-6">
           {items === undefined &&
             (error === undefined ? (
-              <div role="status" aria-label="Carregando" className="h-16 animate-pulse rounded-lg bg-muted" />
+              <div role="status" aria-label="Carregando" className="h-26 rounded-lg bg-muted" />
             ) : (
-              <p className="rounded-lg bg-muted px-3 py-2.5">
-                Não deu para ver os que você já criou. {messageOf(error)}{" "}
-                <button
+              <Alert variant="destructive" title="Não deu para ver os que você já criou">
+                {messageOf(error)}
+                <Button
                   type="button"
+                  variant="link"
+                  className="my-0 flex"
                   disabled={isLoading}
                   onClick={reload}
-                  className="relative font-medium text-link underline underline-offset-4 after:absolute after:-inset-x-2 after:-inset-y-3"
                 >
                   {isLoading ? "Tentando…" : "Tentar de novo"}
-                </button>
-              </p>
+                </Button>
+              </Alert>
             ))}
           {items !== undefined && items.length > 0 && (
-            <ul className="divide-y border-y">
+            <ul className="grid gap-2">
               {items.map((item) => (
-                <li key={item.id} className="flex items-center gap-2 py-2.5">
-                  <div className="min-w-0 flex-1 leading-snug">
-                    <p className="font-semibold tabular-nums">
+                <li key={item.id} className="flex items-center gap-3 rounded-lg border px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">
                       {capitalized(formatWeekly(item.weekday))}, {item.hours}
                     </p>
                     <p className="wrap-anywhere text-muted-foreground">
                       {[
-                        item.customerName,
                         arena!.courts.length > 1 && courtName(arena!, item.courtId),
                         item.priceCents !== null && formatCents(item.priceCents, { short: true }),
                       ]
                         .filter(Boolean)
-                        .join(", ")}
+                        .join(" · ")}
                     </p>
+                    <p className="wrap-anywhere">{item.customerName}</p>
                   </div>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="-mr-2.5"
-                    aria-label={`Excluir o horário fixo de ${item.customerName}`}
+                  <RemoveButton
+                    label={`Excluir o horário fixo de ${item.customerName}`}
                     onClick={() => setOpened({ kind: "delete", item })}
                   >
-                    <X className="size-5" />
-                  </Button>
+                    Excluir
+                  </RemoveButton>
                 </li>
               ))}
             </ul>
           )}
           <Button type="button" size="lg" variant="outline" onClick={() => setOpened({ kind: "form" })}>
-            <Plus /> {items?.length ? "Adicionar outro" : "Adicionar horário fixo"}
+            Adicionar horário fixo
           </Button>
         </div>
       </StepForm>
@@ -185,7 +183,7 @@ const hoursOf = (time: string, minutes: number) => {
   const [hour = 0, minute = 0] = time.split(":").map(Number);
   const end = hour * 60 + minute + minutes;
   const endTime = [Math.floor(end / 60) % 24, end % 60].map((n) => String(n).padStart(2, "0")).join(":");
-  return `${formatTime(time)} às ${formatTime(endTime)}`;
+  return formatHours(time, endTime);
 };
 
 /** De segunda a domingo. */

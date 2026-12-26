@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { Geist } from "next/font/google";
+import { Archivo } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
 import {
@@ -11,7 +11,8 @@ import {
   SITE_URL,
 } from "@/lib/site";
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
+/** Uma letra só. O eixo de largura (`wdth`) dá a condensada dos títulos e dos horários. */
+const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo" });
 
 export const metadata: Metadata = {
   // Resolve as URLs relativas da metadata (OG image, canonical, sitemap).
@@ -59,7 +60,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#fafafa",
+  themeColor: "#1846d6",
   width: "device-width",
   initialScale: 1,
 };
@@ -68,8 +69,8 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="pt-BR" className={cn("font-sans", geist.variable)}>
-      <body className="min-h-dvh bg-zinc-50 text-foreground antialiased">
+    <html lang="pt-BR" className={cn("font-sans", archivo.variable)}>
+      <body className="min-h-dvh bg-muted text-foreground antialiased">
         {children}
         <ServiceWorkerRegistration />
       </body>

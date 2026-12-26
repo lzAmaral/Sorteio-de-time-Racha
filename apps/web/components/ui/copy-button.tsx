@@ -33,7 +33,7 @@ function CopyButton({
 
   if (state === "failed") {
     return (
-      <p className="w-full rounded-lg bg-muted px-3 py-2.5 text-base wrap-anywhere whitespace-pre-line select-all">
+      <p className="w-full rounded-lg bg-muted p-4 wrap-anywhere whitespace-pre-line select-all">
         {text}
       </p>
     )

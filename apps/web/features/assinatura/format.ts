@@ -12,4 +12,4 @@ export function formatDeadline(instant: number, now: number): string {
 
 /** "hoje", "amanhã", "em 5 dias". */
 export const formatDaysLeft = (days: number) =>
-  days === 0 ? "hoje" : days === 1 ? "amanhã" : `em ${days} dias`;
+  days === 0 ? "hoje" : days === 1 ? "amanhã" : `em ${days}\u00a0dias`;

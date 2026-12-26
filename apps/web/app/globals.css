@@ -2,59 +2,74 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
-
-/* Papéis de cor. O motivo de cada um e a regra de uso estão no DESIGN.md. */
+/*
+ * Papéis de cor, letra e medida. O motivo de cada um e a regra de uso estão no DESIGN.md.
+ * Contraste conferido: nenhum par de texto fica abaixo de 5,4:1.
+ */
 :root {
+  /* Branco: o fundo da tela, o que melhor se lê no sol. Tinta: texto, borda e o escolhido. */
   --background: #ffffff;
-  --foreground: #18181b;
-  --card: #ffffff;
-  --card-foreground: #18181b;
+  --foreground: #14171f;
   --popover: #ffffff;
-  --popover-foreground: #18181b;
+  --popover-foreground: #14171f;
 
-  /* Laranja: a ação principal da tela e a marca. Texto em cima é sempre escuro. */
-  --primary: #f97316;
-  --primary-hover: #ea670c;
-  --primary-pressed: #dd5f0a;
-  --primary-foreground: #18181b;
-  --link: #c2410c;
+  /* Azul quadra: a ação principal da tela, o link e o topo da quadra. */
+  --primary: #1846d6;
+  --primary-hover: #143cb8;
+  --primary-pressed: #103199;
+  --primary-foreground: #ffffff;
+  --link: #1846d6;
 
-  /* O que está escolhido (dia, horário, etapa) é preto, para não disputar com a ação. */
-  --selected: #18181b;
+  /* O que está escolhido (dia, horário, quadra) é tinta, para não disputar com a ação. */
+  --selected: #14171f;
   --selected-foreground: #ffffff;
 
-  --secondary: #f4f4f5;
-  --secondary-foreground: #18181b;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-  --accent: #f4f4f5;
-  --accent-foreground: #18181b;
-  --placeholder: #71717a;
+  /* Cal: grupos de informação e a barra de baixo. */
+  --muted: #f4f2ec;
+  --muted-pressed: #eae7de;
+  --muted-foreground: #565c69;
+  --placeholder: #565c69;
 
-  /* Situação: sempre acompanhada de texto ou ícone. */
-  --success: #166534;
-  --success-bg: #dcfce7;
-  --pending: #713f12;
-  --pending-bg: #fef08a;
-  --destructive: #991b1b;
-  --destructive-bg: #fee2e2;
+  /* Situação: sempre acompanhada de palavra e ícone. */
+  --success: #0b5d33;
+  --success-bg: #ddf3e4;
+  --pending: #6b4300;
+  --pending-bg: #ffe7a3;
+  --destructive: #9b1c1c;
+  --destructive-bg: #fde3e0;
 
-  --whatsapp: #25d366;
-  --whatsapp-hover: #1fbd5a;
-
-  --border: #e4e4e7;
-  --input: #8a8a93;
-  --ring: #18181b;
-  --radius: 0.625rem;
+  /* Linha de quadra: 1,5 px de tinta. `divider` separa itens da mesma lista. */
+  --border: #14171f;
+  --divider: #d9d6cc;
+  --input: #14171f;
+  --ring: #14171f;
 }
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: var(--font-sans);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
+  --font-sans: var(--font-archivo);
+  --default-border-width: 1.5px;
+
+  /* Três tamanhos: 16 (padrão), `type-title` e `type-display`. Os do Tailwind saem de cena. */
+  --text-*: initial;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+
+  --shadow-*: initial;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-link: var(--link);
+  --color-selected: var(--selected);
+  --color-selected-foreground: var(--selected-foreground);
+  --color-muted: var(--muted);
+  --color-muted-pressed: var(--muted-pressed);
+  --color-muted-foreground: var(--muted-foreground);
   --color-placeholder: var(--placeholder);
   --color-success: var(--success);
   --color-success-bg: var(--success-bg);
@@ -62,45 +77,66 @@
   --color-pending-bg: var(--pending-bg);
   --color-destructive: var(--destructive);
   --color-destructive-bg: var(--destructive-bg);
-  --color-whatsapp: var(--whatsapp);
-  --color-whatsapp-hover: var(--whatsapp-hover);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-primary-hover: var(--primary-hover);
-  --color-primary-pressed: var(--primary-pressed);
-  --color-link: var(--link);
-  --color-selected: var(--selected);
-  --color-selected-foreground: var(--selected-foreground);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
-  --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --color-border: var(--border);
+  --color-divider: var(--divider);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* 8 no selo, 12 em botão, campo e grupo, 20 na folha que sobe. */
+  --radius-*: initial;
+  --radius-sm: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1.25rem;
+  --radius-full: 9999px;
+}
+
+/* Título de seção: 20 px. */
+@utility type-title {
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  font-weight: 600;
+}
+
+/* Título da tela, horário escolhido e valor total: 34 px, condensada como número de camisa. */
+@utility type-display {
+  font-size: 2.125rem;
+  line-height: 2.25rem;
+  font-weight: 700;
+  font-stretch: 62%;
+}
+
+/* Só na abertura do sorteio, da oferta e do login. */
+@utility type-hero {
+  font-size: 3.25rem;
+  line-height: 3.125rem;
+  font-weight: 700;
+  font-stretch: 62%;
+}
+
+/* Ocupado: riscado, como a área que não se pisa. Vale mesmo para quem não distingue as cores. */
+@utility bg-busy {
+  background-color: var(--muted);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--muted-foreground) 0 1.5px,
+    transparent 1.5px 8px
+  );
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
   }
   html {
     @apply font-sans;
+    /* A barra presa embaixo não pode cobrir o campo que acabou de receber o foco. */
+    scroll-padding-bottom: 7rem;
+  }
+  strong {
+    font-weight: 600;
   }
 
   @media (prefers-reduced-motion: reduce) {

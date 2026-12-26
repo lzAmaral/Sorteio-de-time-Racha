@@ -1,5 +1,4 @@
 import { cn } from "cn";
-import { MessageCircle } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 
 /** WhatsApp de vendas, só números com 55 e DDD. */
@@ -29,11 +28,11 @@ export function Support({
       target="_blank"
       rel="noopener"
       className={cn(
-        buttonVariants({ variant: isMain ? "whatsapp" : "outline", size: "lg" }),
+        buttonVariants({ variant: isMain ? "default" : "outline", size: "lg" }),
         "w-full",
       )}
     >
-      <MessageCircle /> {label}
+      {label}
     </a>
   );
 }

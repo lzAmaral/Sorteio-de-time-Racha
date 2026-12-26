@@ -107,6 +107,22 @@ describe("drawTeams", () => {
     expect(withGk.players[0]!.isGoalkeeper).toBe(true);
   });
 
+  it("nem a ordem dos nomes nem o time entregam quem tem a maior nota", () => {
+    const players = roster(12, [5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 1, 1]);
+    const draws = Array.from({ length: 200 }, (_, seed) =>
+      drawTeams(players, { teamCount: 3, rng: seededRng(seed) }),
+    );
+    const teams = draws.flat();
+    const sorted = teams.filter((team) =>
+      team.players.every(({ skill }, i) => i === 0 || team.players[i - 1]!.skill >= skill),
+    );
+    expect(sorted.length / teams.length).toBeLessThan(0.3);
+    for (const index of [0, 1, 2]) {
+      const best = draws.flatMap((draw) => draw[index]!.players.filter(({ skill }) => skill === 5));
+      expect(best.length).toBeGreaterThan(80);
+    }
+  });
+
   it("valida entradas", () => {
     expect(() => drawTeams(roster(3), { teamCount: 1 })).toThrow();
     expect(() => drawTeams(roster(3), { teamCount: 4 })).toThrow();

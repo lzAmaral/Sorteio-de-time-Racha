@@ -68,22 +68,15 @@ export function StepForm<Values extends FieldValues, Output>({
 
   return (
     <form ref={formRef} noValidate onSubmit={submit} className="flex flex-1 flex-col">
-      {isEditing ? <div className="h-4" /> : <Progress step={step} />}
       <main className="flex-1 pb-8">
-        <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">
-          {title}
-        </h1>
-        {intro && <p className="mt-2 text-muted-foreground">{intro}</p>}
+        {isEditing ? <div className="h-6" /> : <Progress step={step} />}
+        <h1 className="type-display">{title}</h1>
+        {intro && <p className="mt-1">{intro}</p>}
         {unsaved && (
-          <Alert className="mt-4">
-            Estas mudanças ainda não foram salvas.{" "}
-            <button
-              type="button"
-              onClick={unsaved.onDiscard}
-              className="relative font-medium text-link underline underline-offset-4 after:absolute after:-inset-x-2 after:-inset-y-3"
-            >
+          <Alert className="mt-4" title="Estas mudanças ainda não foram salvas">
+            <Button type="button" variant="link" className="my-0" onClick={unsaved.onDiscard}>
               Descartar
-            </button>
+            </Button>
           </Alert>
         )}
         <div className="mt-6">{children}</div>
@@ -91,15 +84,16 @@ export function StepForm<Values extends FieldValues, Output>({
 
       <ActionBar className="flex-wrap">
         {failure !== undefined && (
-          <Alert variant="destructive">
-            {signedOut
-              ? (signInProblem ?? "Você saiu da conta. Entre de novo para continuar.")
-              : messageOf(failure)}{" "}
-            O que você preencheu está guardado neste celular.
+          <Alert
+            variant="destructive"
+            title={signedOut ? "Você saiu da conta" : "Não deu para salvar"}
+          >
+            {signedOut ? (signInProblem ?? "Entre de novo para continuar.") : messageOf(failure)} O que
+            você preencheu está guardado neste celular.
           </Alert>
         )}
         {onBack && (
-          <Button type="button" size="lg" variant="ghost" onClick={onBack}>
+          <Button type="button" size="lg" variant="outline" onClick={onBack}>
             Voltar
           </Button>
         )}
@@ -120,16 +114,16 @@ export function StepForm<Values extends FieldValues, Output>({
 function Progress({ step }: { step: StepId }) {
   const current = STEPS.indexOf(step) + 1;
   return (
-    <div className="flex h-14 items-center gap-3">
-      <div aria-hidden="true" className="flex flex-1 gap-1.5">
-        {STEPS.map((id, i) => (
-          <div key={id} className={`h-1.5 flex-1 rounded-full ${i < current ? "bg-selected" : "bg-border"}`} />
-        ))}
-      </div>
-      <p className="text-sm text-muted-foreground tabular-nums">
+    <div className="pt-4 pb-6">
+      <p className="text-muted-foreground">
         <span className="sr-only">Passo </span>
         {current} de {STEPS.length}
       </p>
+      <div aria-hidden="true" className="mt-2 flex gap-1">
+        {STEPS.map((id, i) => (
+          <div key={id} className={`h-1.5 flex-1 rounded-full ${i < current ? "bg-selected" : "bg-muted"}`} />
+        ))}
+      </div>
     </div>
   );
 }

@@ -1,11 +1,12 @@
 import type { Arena, BillingPlan, Purchase } from "@racha/contracts";
 import { formatCents } from "@racha/core";
-import { ArrowLeft, Clock, QrCode as QrCodeIcon } from "lucide-react";
+import { Clock } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
+import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
+import { BackBar } from "@/features/quadra/back-bar";
 import { isApiError, messageOf } from "@/lib/api";
 import { AlreadyPaid } from "./already-paid";
 import { formatDeadline } from "./format";
@@ -20,6 +21,7 @@ export function PayPix({
   isChecking,
   onCheck,
   onChangePlan,
+  backTo,
 }: {
   arena: Arena;
   plan: BillingPlan;
@@ -29,59 +31,44 @@ export function PayPix({
   isChecking: boolean;
   onCheck: () => Promise<unknown>;
   onChangePlan: () => void;
+  backTo: string;
 }) {
   const isOnline = useOnline();
   const pixCode = purchase?.pixCode;
 
   return (
     <>
-      <header className="flex h-16 items-center">
-        <Button variant="ghost" size="icon" className="-ml-3" aria-label="Voltar aos planos" onClick={onChangePlan}>
-          <ArrowLeft />
-        </Button>
-      </header>
-      <main className="flex-1 pb-8">
-        <Badge variant="pending" className={purchase ? "" : "invisible"}>
-          <Clock /> Esperando o pagamento
-        </Badge>
-        <h1 className="mt-3 text-muted-foreground">Plano de {planName(plan)}</h1>
-        <p className="text-5xl leading-14 font-semibold tracking-tight tabular-nums">
-          {formatCents(PLANS[plan].amountCents)}
-        </p>
-        <p className="mt-1 h-6 text-muted-foreground tabular-nums">
-          {purchase?.expiresAt && `Pague até ${formatDeadline(purchase.expiresAt, Date.now())}`}
-        </p>
+      <BackBar href={backTo}>{arena.name}</BackBar>
+      <main className="grid flex-1 content-start gap-6 pt-6 pb-8">
+        {purchase ? (
+          <Deadline expiresAt={purchase.expiresAt} />
+        ) : (
+          <div className="grid gap-3">
+            <h1 className="type-display">Pague com Pix</h1>
+            {error !== undefined && (
+              <Alert variant="destructive" title="Não deu para buscar o seu Pix">
+                {messageOf(error)}
+              </Alert>
+            )}
+          </div>
+        )}
 
-        <div className="mt-6 grid gap-3">
-          {pixCode ? (
-            <>
-              <CopyButton size="lg" text={pixCode}>
-                Copiar código Pix
-              </CopyButton>
-              <QrToggle pixCode={pixCode} />
-            </>
-          ) : error !== undefined ? (
-            <>
-              <Alert variant="destructive">{messageOf(error)}</Alert>
-              <Button size="lg" loading={isChecking} onClick={onCheck}>
-                {isChecking ? "Tentando…" : "Tentar de novo"}
-              </Button>
-            </>
-          ) : (
-            <Button size="lg" loading>
-              Buscando o seu Pix…
-            </Button>
-          )}
-        </div>
+        <section aria-label="Valor" className="grid gap-3 rounded-lg bg-muted p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-muted-foreground">{planName(plan)} de página</p>
+            <p className="type-display whitespace-nowrap">{formatCents(PLANS[plan].amountCents)}</p>
+          </div>
+          {pixCode && <QrToggle pixCode={pixCode} />}
+        </section>
 
         {pixCode && (!isOnline || isApiError(error, "offline", "timeout")) && (
-          <Alert className="mt-4">
-            Sem internet. Quando ela voltar, conferimos o pagamento sozinhos.
+          <Alert title="Sem internet">
+            Quando ela voltar, conferimos o pagamento sozinhos.
           </Alert>
         )}
 
         {(pixCode || error === undefined) && (
-          <div className="mt-6 grid gap-3">
+          <>
             <p>
               No aplicativo do banco, escolha Pix copia e cola. Depois volte aqui: esta tela muda
               sozinha quando o pagamento cair.
@@ -90,14 +77,46 @@ export function PayPix({
               Confira o valor antes de pagar. Quem processa o Pix é a AbacatePay, e o nome de quem
               recebe pode não ser VaiTerRacha.
             </p>
-          </div>
+          </>
         )}
 
-        <AlreadyPaid arena={arena} plan={plan} onCheck={onCheck} />
+        <div className="grid justify-items-start gap-4">
+          <AlreadyPaid arena={arena} plan={plan} onCheck={onCheck} />
+          <Button variant="link" onClick={onChangePlan}>
+            Trocar de plano
+          </Button>
+        </div>
       </main>
+      <ActionBar>
+        {pixCode ? (
+          <CopyButton size="lg" className="w-full" text={pixCode}>
+            Copiar código Pix
+          </CopyButton>
+        ) : error !== undefined ? (
+          <Button size="lg" className="w-full" loading={isChecking} onClick={onCheck}>
+            {isChecking ? "Tentando…" : "Tentar de novo"}
+          </Button>
+        ) : (
+          <Button size="lg" className="w-full" loading>
+            Buscando o seu Pix…
+          </Button>
+        )}
+      </ActionBar>
     </>
   );
 }
+
+/** Até quando pagar: o que mais importa nesta tela. */
+const Deadline = ({ expiresAt }: { expiresAt: number | null }) => (
+  <div className="rounded-lg border border-dashed border-pending bg-pending-bg p-4 text-pending">
+    <p role="status" className="flex items-center gap-2 font-semibold">
+      <Clock aria-hidden="true" className="size-5 shrink-0" /> Esperando o pagamento
+    </p>
+    <h1 className="mt-1 type-display">
+      {expiresAt === null ? "Pague com Pix" : `Pague até ${formatDeadline(expiresAt, Date.now())}`}
+    </h1>
+  </div>
+);
 
 /** Para quem abriu aqui e vai pagar com outro aparelho. */
 function QrToggle({ pixCode }: { pixCode: string }) {
@@ -124,19 +143,19 @@ function QrToggle({ pixCode }: { pixCode: string }) {
         loading={state === "loading"}
         onClick={() => (state === "open" ? setState("closed") : open())}
       >
-        <QrCodeIcon /> {state === "open" ? "Esconder QR Code" : "Mostrar QR Code"}
+        {state === "open" ? "Esconder QR code" : "Mostrar QR code"}
       </Button>
       {state === "open" && QrCode && (
         <figure>
           <QrCode text={pixCode} />
-          <figcaption className="text-center text-balance text-muted-foreground">
+          <figcaption className="mt-3 text-center text-balance text-muted-foreground">
             Leia com o aplicativo do banco no outro aparelho.
           </figcaption>
         </figure>
       )}
       {state === "failed" && (
-        <Alert variant="destructive">
-          Não deu para carregar o QR Code. Confira a internet e tente de novo, ou use o código.
+        <Alert variant="destructive" title="Não deu para carregar o QR code">
+          Confira a internet e tente de novo, ou use o código.
         </Alert>
       )}
     </>

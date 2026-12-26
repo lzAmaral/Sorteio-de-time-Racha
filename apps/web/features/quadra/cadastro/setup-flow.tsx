@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { PanelGate, usePanel } from "../panel";
 import type { Panel } from "../panel";
-import { isStep, STEPS } from "../steps";
+import { isStep, pendingSteps, STEPS } from "../steps";
 import type { StepId } from "../steps";
 import { ArenaStep } from "./arena-step";
 import { HoursStep } from "./hours-step";
@@ -23,6 +23,9 @@ const STEP_SCREEN: Record<StepId, (props: StepProps) => React.ReactNode> = {
   pix: PixStep,
   regras: RulesStep,
 };
+
+/** Preço e horário fixo são de uma quadra: enquanto não há uma aberta, o passo é criá-la. */
+const NEEDS_COURT: StepId[] = ["precos", "mensalistas"];
 
 /**
  * `/painel/cadastro?passo=precos` segue os passos; `?editar=precos` muda uma coisa e volta
@@ -47,7 +50,13 @@ function Setup({ account, arena }: Panel) {
   const [editing, asked] = [params.get("editar"), params.get("passo")];
   const isEditing = arena !== null && isStep(editing);
   // Sem quadra criada, só existe o primeiro passo.
-  const step = isEditing ? editing : arena ? (isStep(asked) ? asked : null) : "quadra";
+  const wanted = isEditing ? editing : arena ? (isStep(asked) ? asked : null) : "quadra";
+  const isCourtMissing =
+    arena !== null &&
+    wanted !== null &&
+    NEEDS_COURT.includes(wanted) &&
+    pendingSteps(arena).includes("horarios");
+  const step = isCourtMissing ? "horarios" : wanted;
 
   // Com chaves: no Chrome novo `scrollTo` devolve uma Promise, e o React a chamaria ao limpar.
   useEffect(() => {
@@ -56,10 +65,11 @@ function Setup({ account, arena }: Panel) {
 
   // Com o passo na URL, a tela continua nele entre criar a quadra e seguir para o próximo.
   useEffect(() => {
-    if (!arena && asked !== "quadra") {
-      window.history.replaceState(null, "", "/painel/cadastro?passo=quadra");
+    if (step !== null && step !== (isEditing ? editing : asked)) {
+      const search = isEditing ? `?editar=${step}` : `?passo=${step}`;
+      window.history.replaceState(null, "", `/painel/cadastro${search}`);
     }
-  }, [arena, asked]);
+  }, [step, isEditing, editing, asked]);
 
   if (step === null) return <Overview arena={arena!} onEdit={(id) => goTo(`?editar=${id}`)} />;
 

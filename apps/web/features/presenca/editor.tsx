@@ -1,14 +1,15 @@
 import type { Racha } from "@racha/contracts";
 import { cn } from "cn";
-import { Check, Hand } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { BackLink } from "@/components/ui/back-link";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { api, isApiError, messageOf } from "@/lib/api";
+import { Checkbox } from "./checkbox";
 import { MaxPlayersSelect } from "./max-players";
+import { PlayerNote } from "./player-note";
 
 /**
  * Tirar nomes e mudar as vagas, para quem reservou. Nada muda até o botão de baixo, que diz o
@@ -80,13 +81,12 @@ export function Editor({
     <Names players={players} ownId={ownId} marked={marked} onToggle={toggle} />
   );
   return (
-    <main className="flex flex-1 flex-col gap-6 pt-5">
-      <div className="leading-snug">
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className="text-2xl leading-tight font-semibold tracking-tight outline-none"
-        >
+    <main className="flex flex-1 flex-col gap-6">
+      <div>
+        <BackLink disabled={isSaving} onClick={onBack}>
+          Voltar para a lista
+        </BackLink>
+        <h1 ref={heading} tabIndex={-1} className="mt-2 type-display outline-none">
           Editar a lista
         </h1>
         <p className="mt-1 text-muted-foreground">
@@ -106,33 +106,31 @@ export function Editor({
         </FieldDescription>
       </Field>
       {removable.length > 0 && (
-        <section className="border-t pt-5">
-          <div className="flex min-h-11 items-center justify-between gap-3">
-            <h2 className="font-semibold">Tirar nomes</h2>
-            <Button
-              variant="outline"
-              onClick={() => setMarked(new Set(hasAll ? [] : removable))}
-            >
+        <section>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="type-title">Tirar nomes</h2>
+            <Button variant="link" onClick={() => setMarked(new Set(hasAll ? [] : removable))}>
               {hasAll ? "Desmarcar todos" : "Marcar todos"}
             </Button>
           </div>
-          <p className="mt-2 leading-snug text-muted-foreground">
+          <p className="mt-1 text-muted-foreground">
             Marque quem vai sair. Quem sai pode confirmar de novo, no fim da lista.
           </p>
           {names(racha.confirmed)}
           {racha.waitlist.length > 0 && (
             <>
-              <h3 className="mt-5 font-semibold">Fila de espera</h3>
+              <h3 className="mt-6 type-title">Fila de espera</h3>
               {names(racha.waitlist)}
             </>
           )}
         </section>
       )}
-      <ActionBar className="mt-auto flex-wrap">
-        {failure && <Alert variant="destructive">{failure}</Alert>}
-        <Button variant="outline" size="lg" disabled={isSaving} onClick={onBack}>
-          Voltar
-        </Button>
+      <ActionBar className="flex-wrap">
+        {failure && (
+          <Alert variant="destructive" title="Não deu para salvar">
+            {failure}
+          </Alert>
+        )}
         <Button
           variant={marked.size > 0 ? "destructive" : "default"}
           size="lg"
@@ -148,7 +146,7 @@ export function Editor({
   );
 }
 
-/** O botão diz o que vai acontecer. Curto, para caber ao lado do "Voltar" em 320 px. */
+/** O botão diz o que vai acontecer. */
 function actionLabel(removed: number, maxPlayers: number | null): string {
   if (removed === 0) return maxPlayers === null ? "Salvar" : `Mudar para ${maxPlayers}`;
   if (maxPlayers !== null) return `Tirar ${removed} e salvar`;
@@ -167,46 +165,23 @@ function Names({
   onToggle: (id: string) => void;
 }) {
   return (
-    <ol className="mt-1 divide-y">
+    <ol className="mt-1">
       {players.map(({ id, name, goalkeeper }, index) => {
         const isOwn = id === ownId;
         const Row = isOwn ? "div" : "label";
         return (
-          <li key={id}>
+          <li key={id} className="border-b border-divider">
             <Row
-              className={cn(
-                "flex min-h-12 items-center gap-3 py-1.5 leading-snug",
-                !isOwn && "cursor-pointer",
-              )}
+              className={cn("flex min-h-12 items-center gap-3 py-2", !isOwn && "cursor-pointer")}
             >
-              <span className="relative size-6 shrink-0">
-                {!isOwn && (
-                  <>
-                    <input
-                      type="checkbox"
-                      checked={marked.has(id)}
-                      onChange={() => onToggle(id)}
-                      className="peer size-6 cursor-[inherit] appearance-none rounded-md border border-input transition-colors outline-none checked:border-selected checked:bg-selected focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                    />
-                    <Check
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-1 size-4 text-selected-foreground opacity-0 peer-checked:opacity-100"
-                    />
-                  </>
-                )}
-              </span>
-              <span className="w-5 shrink-0 text-right text-muted-foreground tabular-nums">
-                {index + 1}
-              </span>
-              <span className="min-w-0 flex-1 wrap-anywhere">
-                {name}
-                {isOwn && <span className="text-muted-foreground"> (você)</span>}
-              </span>
-              {goalkeeper && (
-                <Badge variant="outline">
-                  <Hand /> goleiro
-                </Badge>
+              {isOwn ? (
+                <span className="size-6 shrink-0" />
+              ) : (
+                <Checkbox checked={marked.has(id)} onChange={() => onToggle(id)} />
               )}
+              <span className="min-w-6 shrink-0 text-muted-foreground">{index + 1}</span>
+              <span className="min-w-0 flex-1 wrap-anywhere">{name}</span>
+              <PlayerNote isOwn={isOwn} goalkeeper={goalkeeper} />
             </Row>
           </li>
         );

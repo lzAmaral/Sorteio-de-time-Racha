@@ -1,4 +1,4 @@
-import { XIcon } from "lucide-react";
+import { cn } from "cn";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,7 +27,12 @@ export function Sheet({
 }) {
   useBackToClose(isOpen, onClose);
   return (
-    <Drawer open={isOpen} disablePointerDismissal={isForm} onOpenChange={(open) => !open && onClose()}>
+    <Drawer
+      open={isOpen}
+      showSwipeHandle
+      disablePointerDismissal={isForm}
+      onOpenChange={(open) => !open && onClose()}
+    >
       <DrawerKeyboardProvider>
         <DrawerContent className="mx-auto max-w-md data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-2.5rem)]">
           {children}
@@ -37,16 +42,25 @@ export function Sheet({
   );
 }
 
-/** Título e botão de fechar. Fica parado enquanto o resto rola. */
-export function SheetHeader({ children }: { children: React.ReactNode }) {
+/** Título e "Fechar". Fica parado enquanto o resto rola. */
+export function SheetHeader({
+  status,
+  children,
+}: {
+  /** Situação, acima do título: é a primeira coisa a ler. */
+  status?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const title = (className: string) => (
+    <DrawerTitle className={cn("min-w-0 wrap-anywhere", className)}>{children}</DrawerTitle>
+  );
   return (
-    <div className="flex shrink-0 items-start gap-2 pt-2 pr-1.5 pl-4">
-      <DrawerTitle className="min-w-0 flex-1 py-2.5 text-xl leading-tight tracking-tight wrap-anywhere">
-        {children}
-      </DrawerTitle>
-      <DrawerClose render={<Button size="icon" variant="ghost" aria-label="Fechar" />}>
-        <XIcon className="size-5" />
-      </DrawerClose>
+    <div className={cn("shrink-0 px-4 pt-3", !status && "pb-3")}>
+      <div className="flex items-start justify-between gap-4">
+        {status ?? title("flex-1 pt-1")}
+        <DrawerClose render={<Button variant="link" className="my-0" />}>Fechar</DrawerClose>
+      </div>
+      {status && title("mt-2")}
     </div>
   );
 }
@@ -56,8 +70,19 @@ export const SheetBody = ({ children }: { children: React.ReactNode }) => (
 );
 
 /** Ação principal, ao alcance do polegar. Sobe com o teclado. */
-export const SheetFooter = ({ children }: { children: React.ReactNode }) => (
-  <div className="grid shrink-0 gap-2 border-t bg-popover px-4 pt-3 pb-[calc(max(0.75rem,env(safe-area-inset-bottom))+var(--drawer-keyboard-inset,0px))]">
+export const SheetFooter = ({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) => (
+  <div
+    className={cn(
+      "grid shrink-0 grid-cols-1 gap-2 bg-popover px-4 pt-3 pb-[calc(max(1rem,env(safe-area-inset-bottom))+var(--drawer-keyboard-inset,0px))]",
+      className,
+    )}
+  >
     {children}
   </div>
 );

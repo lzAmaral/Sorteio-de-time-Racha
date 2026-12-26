@@ -1,14 +1,15 @@
 import type { Racha } from "@racha/contracts";
 import { isSameName } from "@racha/core";
-import { Check, Clock, X } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { cn } from "cn";
+import { CheckIcon, ClockIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Option } from "@/components/ui/option";
 import { api, isApiError, messageOf } from "@/lib/api";
+import { Checkbox } from "./checkbox";
 import {
   canRemember,
   dropReply,
@@ -19,11 +20,15 @@ import {
 } from "./device";
 import type { Answer } from "./device";
 
-/** A resposta de quem abriu: o formulário ou, depois de responder, em que pé ela está. */
+/**
+ * A resposta de quem abriu: o formulário ou, depois de responder, em que pé ela está. Os botões
+ * vêm logo depois no código, para o teclado e o leitor de tela, e ficam presos embaixo na tela.
+ */
 export function Reply({
   racha,
   answer,
   wasRemoved,
+  isMain,
   onChange,
   onReload,
 }: {
@@ -31,20 +36,27 @@ export function Reply({
   answer: Answer | null;
   /** Confirmou, e quem organiza tirou. */
   wasRemoved: boolean;
+  /** Se responder é o próximo passo da tela. Falso enquanto quem organiza não chamou ninguém. */
+  isMain: boolean;
   onChange: (racha: Racha) => void;
   /** A situação do jogo pode ter mudado: a tela confere. */
   onReload: () => void;
 }) {
   const [isEditing, setEditing] = useState(false);
-  /** Só leva o foco para a resposta quando ela muda aqui, e não ao abrir a página. */
-  const [hasReplied, setReplied] = useState(false);
+  /** Só leva o foco para a resposta na saída do formulário, e não ao abrir a página. */
+  const [hasLeftForm, setLeftForm] = useState(false);
+
+  function leaveForm() {
+    setLeftForm(true);
+    setEditing(false);
+  }
 
   if (answer && !isEditing) {
     return (
       <AnswerCard
         answer={answer}
         maxPlayers={racha.maxPlayers}
-        hasFocus={hasReplied}
+        hasFocus={hasLeftForm}
         onEdit={() => setEditing(true)}
       />
     );
@@ -54,19 +66,19 @@ export function Reply({
       racha={racha}
       answer={answer}
       wasRemoved={wasRemoved}
+      isMain={isMain}
       onReplied={(racha) => {
         onChange(racha);
-        setReplied(true);
-        setEditing(false);
+        leaveForm();
       }}
-      onBack={() => setEditing(false)}
+      onBack={leaveForm}
       onReload={onReload}
     />
   );
 }
 
 function AnswerCard({
-  answer: { name, goalkeeper, going, place },
+  answer: { going, place },
   maxPlayers,
   hasFocus,
   onEdit,
@@ -84,54 +96,56 @@ function AnswerCard({
   }, [hasFocus]);
 
   const line = (place ?? 0) + 1 - maxPlayers;
-  const { icon: Icon, className, title, text } = !going
+  const { Icon, className, title, text } = !going
     ? {
-        icon: X as LucideIcon,
-        className: "bg-muted text-foreground",
+        Icon: XIcon,
+        className: "border-transparent bg-muted",
         title: "Você não vai",
         text: "Se mudar de ideia, é só trocar a resposta.",
       }
     : line > 0
       ? {
-          icon: Clock,
-          className: "bg-pending-bg text-pending",
+          Icon: ClockIcon,
+          className: "border-dashed border-pending bg-pending-bg text-pending",
           title: `Você está na fila, em ${line}º`,
-          text: "Se alguém sair, a vaga passa para você. Confira aqui antes do jogo.",
+          text: `Se alguém sair, ${line === 1 ? "a vaga passa para você" : "quem está na frente entra primeiro"}. Confira aqui antes do jogo.`,
         }
       : {
-          icon: Check,
-          className: "bg-success-bg text-success",
+          Icon: CheckIcon,
+          className: "border-success bg-success-bg text-success",
           title: "Presença confirmada",
           text: "Se não puder mais ir, troque a resposta.",
         };
   return (
-    <section aria-label="Sua resposta" className="grid grid-cols-1 gap-3">
-      <div role="status" className={`flex gap-3 rounded-lg px-4 py-4 ${className}`}>
-        <Icon aria-hidden="true" className="mt-0.5 size-6 shrink-0" />
-        <div className="min-w-0 leading-snug">
-          <h2 ref={heading} tabIndex={-1} className="text-xl leading-tight font-semibold outline-none">
-            {title}
-          </h2>
-          {going && (
-            <p className="mt-1 font-medium wrap-anywhere">
-              {name}
-              {goalkeeper && ", goleiro"}
-            </p>
-          )}
-          <p className="mt-1">{text}</p>
-        </div>
-      </div>
-      <Button variant="outline" onClick={onEdit}>
-        Trocar resposta
-      </Button>
-    </section>
+    <>
+      <section aria-label="Sua resposta" role="status" className={cn("rounded-lg border p-4", className)}>
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          className="flex items-center gap-2 font-semibold outline-none"
+        >
+          <Icon aria-hidden="true" className="size-5 shrink-0" />
+          {title}
+        </h2>
+        <p className="mt-1">{text}</p>
+      </section>
+      <ActionBar className="order-last">
+        <Button variant="outline" size="lg" className="flex-1" onClick={onEdit}>
+          Trocar resposta
+        </Button>
+      </ActionBar>
+    </>
   );
 }
+
+/** Liga os botões de baixo ao formulário, que fica em outro lugar da tela. */
+const FORM_ID = "resposta";
 
 function ReplyForm({
   racha,
   answer,
   wasRemoved,
+  isMain,
   onReplied,
   onBack,
   onReload,
@@ -140,6 +154,7 @@ function ReplyForm({
   /** O que a pessoa já respondeu, quando está trocando. */
   answer: Answer | null;
   wasRemoved: boolean;
+  isMain: boolean;
   onReplied: (racha: Racha) => void;
   onBack: () => void;
   onReload: () => void;
@@ -155,7 +170,16 @@ function ReplyForm({
   const [nameProblem, setNameProblem] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const [isRemembered] = useState(canRemember);
+  const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const [isChanging] = useState(answer !== null);
+
+  // "Trocar resposta" fica preso embaixo: quem toca no meio da lista precisa ver o formulário.
+  useEffect(() => {
+    if (!isChanging) return;
+    form.current?.focus({ preventScroll: true });
+    form.current?.scrollIntoView({ block: "nearest" });
+  }, [isChanging]);
 
   const isFull = racha.confirmed.length >= racha.maxPlayers;
   const isGoing = answer?.going ?? false;
@@ -213,30 +237,37 @@ function ReplyForm({
   }
 
   return (
-    <form
-      noValidate
-      aria-label={answer ? "Trocar resposta" : "Você vai?"}
-      className="grid grid-cols-1 gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void send(true);
-      }}
-    >
-      {isFull && !isGoing && (
-        <p className="leading-snug">
-          <strong className="font-semibold">A lista está cheia.</strong> Confirmando agora, você
-          fica em {racha.waitlist.length + 1}º na fila e joga se alguém sair.
-        </p>
-      )}
-      {unsent && !failure && (
-        <Alert>Sua última resposta pode não ter chegado. Mande de novo: ela não sai repetida.</Alert>
-      )}
-      {wasRemoved && !unsent && !failure && (
-        <Alert>Quem organiza tirou seu nome da lista. Se você ainda vai, confirme de novo.</Alert>
-      )}
-      <Field data-invalid={!!nameProblem}>
-        <FieldLabel htmlFor="name">Seu nome</FieldLabel>
-        <div className="flex gap-2">
+    <>
+      <form
+        ref={form}
+        id={FORM_ID}
+        tabIndex={-1}
+        noValidate
+        aria-label={answer ? "Trocar resposta" : "Você vai?"}
+        className="grid scroll-mt-4 grid-cols-1 gap-4 outline-none"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void send(true);
+        }}
+      >
+        {isFull && !isGoing && (
+          <Alert title="A lista está cheia">
+            Confirmando agora, você fica em {racha.waitlist.length + 1}º na fila e joga se alguém
+            sair.
+          </Alert>
+        )}
+        {unsent && !failure && (
+          <Alert title="Sua última resposta pode não ter chegado">
+            Mande de novo: ela não sai repetida.
+          </Alert>
+        )}
+        {wasRemoved && !unsent && !failure && (
+          <Alert title="Quem organiza tirou seu nome da lista">
+            Se você ainda vai, confirme de novo.
+          </Alert>
+        )}
+        <Field data-invalid={!!nameProblem}>
+          <FieldLabel htmlFor="name">Seu nome</FieldLabel>
           <Input
             ref={input}
             id="name"
@@ -253,50 +284,63 @@ function ReplyForm({
             aria-invalid={!!nameProblem}
             aria-describedby="name-error"
           />
-          <Option
-            multiple
-            // O campo com erro fica vermelho; esta escolha não é o erro.
-            className="text-foreground"
+          <FieldError id="name-error">{nameProblem}</FieldError>
+        </Field>
+        <label className="-my-2 flex h-11 w-fit cursor-pointer items-center gap-3 pr-4 select-none">
+          <Checkbox
             checked={player.goalkeeper}
             onChange={(event) => setPlayer({ ...player, goalkeeper: event.target.checked })}
+          />
+          Sou goleiro
+        </label>
+        {isGoing && (
+          <p className="text-muted-foreground">Quem sai e volta depois vai para o fim da lista.</p>
+        )}
+        {!isRemembered && (
+          <p className="text-muted-foreground">
+            Este navegador não guarda sua resposta: depois de fechar a página, não dá para trocar.
+            Para poder trocar, abra o link em outro navegador.
+          </p>
+        )}
+        {answer && (
+          <Button
+            variant="link"
+            className="justify-self-start"
+            disabled={sending !== null}
+            onClick={onBack}
           >
-            Sou goleiro
-          </Option>
-        </div>
-        <FieldError id="name-error">{nameProblem}</FieldError>
-      </Field>
-      {failure && <Alert variant="destructive">{failure}</Alert>}
-      <div className="grid grid-cols-[3fr_2fr] gap-2">
-        <Button type="submit" size="lg" loading={sending === "yes"} disabled={sending === "no"}>
-          {sending === "yes" ? "Enviando…" : isGoing ? "Salvar" : isFull ? "Entrar na fila" : "Vou"}
-        </Button>
+            Deixar como está
+          </Button>
+        )}
+      </form>
+      <ActionBar className="order-last flex-wrap">
+        {failure && (
+          <Alert variant="destructive" title="Não deu para enviar a resposta">
+            {failure}
+          </Alert>
+        )}
         <Button
           variant="outline"
           size="lg"
-          className="px-2"
+          className="flex-2 px-2 aria-busy:pl-7"
           loading={sending === "no"}
           disabled={sending === "yes"}
           onClick={() => void send(false)}
         >
           {sending === "no" ? "Enviando…" : isGoing ? "Não vou mais" : "Não vou"}
         </Button>
-      </div>
-      {isGoing && (
-        <p className="text-sm text-muted-foreground">
-          Quem sai e volta depois vai para o fim da lista.
-        </p>
-      )}
-      {answer && (
-        <Button variant="ghost" disabled={sending !== null} onClick={onBack}>
-          Deixar como está
+        <Button
+          type="submit"
+          form={FORM_ID}
+          variant={isMain ? "default" : "outline"}
+          size="lg"
+          className="flex-3 px-2"
+          loading={sending === "yes"}
+          disabled={sending === "no"}
+        >
+          {sending === "yes" ? "Enviando…" : isGoing ? "Salvar" : isFull ? "Entrar na fila" : "Vou"}
         </Button>
-      )}
-      {!isRemembered && (
-        <p className="text-sm text-muted-foreground">
-          Este navegador não guarda sua resposta: depois de fechar a página, não dá para trocar. Para
-          poder trocar, abra o link em outro navegador.
-        </p>
-      )}
-    </form>
+      </ActionBar>
+    </>
   );
 }

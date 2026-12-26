@@ -3,47 +3,47 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
 /**
- * Tamanhos: 44 px é o mínimo de toque. `sm` e `icon-sm` parecem menores, mas a área de
- * toque invisível (`after`) chega a 44 px; deixe 8 px livres entre um e outro.
+ * Tamanhos: `lg` (56 px) é a ação da tela; o padrão (48 px) é o resto. `link` e `icon` ocupam
+ * 44 px, o mínimo de toque.
  */
-const buttonVariants = cva(
-  "group/button relative inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-base font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:border-transparent disabled:bg-muted disabled:text-placeholder aria-busy:pointer-events-none aria-busy:before:absolute aria-busy:before:left-2 aria-busy:before:size-3.5 aria-busy:before:animate-spin aria-busy:before:rounded-full aria-busy:before:border-2 aria-busy:before:border-current aria-busy:before:border-r-transparent [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+const variants = cva(
+  "group/button relative inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent text-base font-semibold whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:border-muted-foreground disabled:bg-background disabled:text-muted-foreground aria-busy:pointer-events-none aria-busy:before:absolute aria-busy:before:left-2 aria-busy:before:size-3.5 aria-busy:before:animate-spin aria-busy:before:rounded-full aria-busy:before:border-2 aria-busy:before:border-current aria-busy:before:border-r-transparent [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   {
     variants: {
       variant: {
         /** A ação principal. Uma por tela. */
         default:
-          "bg-primary font-semibold text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed",
-        /** A ação principal quando ela abre o WhatsApp. */
-        whatsapp:
-          "bg-whatsapp font-semibold text-foreground hover:bg-whatsapp-hover active:bg-whatsapp-hover",
-        /** Ligado, em botão que liga e desliga. Desligado é `ghost`. */
-        selected: "bg-selected text-selected-foreground hover:bg-selected/85",
-        outline:
-          "border-border bg-background hover:border-input active:bg-muted aria-expanded:bg-muted",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-border active:bg-border aria-expanded:bg-border",
+          "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed",
+        /** Ligado, em botão que liga e desliga. Desligado é `outline`. */
+        selected: "border-selected bg-selected text-selected-foreground",
+        outline: "border-border bg-background hover:bg-muted active:bg-muted-pressed",
         ghost:
-          "hover:bg-muted active:bg-border disabled:bg-transparent aria-expanded:bg-muted",
+          "hover:bg-muted active:bg-muted-pressed disabled:border-transparent disabled:bg-transparent",
+        /** Recusar, cancelar, tirar. */
         destructive:
-          "bg-destructive-bg text-destructive hover:bg-destructive/20 active:bg-destructive/25",
-        link: "text-link underline-offset-4 hover:underline",
+          "border-destructive bg-background text-destructive hover:bg-destructive-bg active:bg-destructive-bg",
+        /** Ação de texto. Alinha com o texto em volta: o respiro do toque não ocupa a tela. */
+        link: "text-link hover:text-primary-pressed hover:underline hover:underline-offset-4 disabled:border-transparent disabled:bg-transparent",
+        /** No topo azul: menu e voltar. */
+        court:
+          "text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed focus-visible:ring-primary-foreground focus-visible:ring-offset-0 disabled:border-transparent disabled:bg-transparent",
       },
       size: {
-        default: "h-11 gap-2 px-4",
-        lg: "h-12 gap-2 px-5",
-        sm: "h-9 gap-1.5 px-3 text-sm after:absolute after:inset-x-0 after:-inset-y-1.5",
+        default: "h-12 gap-2 px-4",
+        lg: "h-14 gap-2 px-6",
         icon: "size-11",
-        "icon-lg": "size-12 [&_svg:not([class*='size-'])]:size-5",
-        "icon-sm": "size-9 after:absolute after:-inset-1.5",
       },
     },
+    compoundVariants: [{ variant: "link", size: "default", className: "-my-2.5 h-11 px-0" }],
     defaultVariants: {
       variant: "default",
       size: "default",
     },
   }
 )
+
+/** Para dar cara de botão a um link. O `cn` decide quem vale quando duas classes se repetem. */
+const buttonVariants = (props?: Parameters<typeof variants>[0]) => cn(variants(props))
 
 function Button({
   className,
@@ -52,14 +52,14 @@ function Button({
   loading = false,
   ...props
 }: ButtonPrimitive.Props &
-  VariantProps<typeof buttonVariants> & {
+  VariantProps<typeof variants> & {
     /** Trava o botão e mostra o giro à esquerda. A largura e o texto não mudam. */
     loading?: boolean
   }) {
   return (
     <ButtonPrimitive
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={buttonVariants({ variant, size, className })}
       {...props}
       {...(loading && {
         disabled: true,
