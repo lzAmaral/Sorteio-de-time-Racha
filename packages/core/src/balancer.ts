@@ -71,9 +71,11 @@ export function drawTeams(allPlayers: Player[], options: DrawOptions): Team[] {
     }
   }
 
-  return rosters.map((roster, i) => ({
+  // O algoritmo escolhe da maior nota para a menor e começa sempre pelo primeiro time. Sem
+  // embaralhar, a ordem dos nomes e a cor do colete entregariam as notas, que são privadas.
+  return shuffle(rosters, rng).map((roster, i) => ({
     vest: vestFor(i),
-    players: sortForDisplay(roster),
+    players: sortForDisplay(shuffle(roster, rng)),
   }));
 }
 

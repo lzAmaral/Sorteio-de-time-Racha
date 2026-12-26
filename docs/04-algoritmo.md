@@ -45,6 +45,8 @@ Modo `balanced` (padrão), em 4 etapas:
    Convergência típica em poucas iterações; teto de segurança de iterações.
 
 4. APRESENTAÇÃO
+   Times e nomes são embaralhados antes de mostrar: o greedy escolhe da maior nota para a
+   menor, e a ordem entregaria as notas, que são privadas.
    Goleiro listado primeiro em cada time; cores de colete na ordem da paleta.
 ```
 
