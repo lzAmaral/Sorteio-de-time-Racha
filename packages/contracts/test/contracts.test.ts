@@ -93,7 +93,14 @@ describe("privacidade", () => {
   const availability = (extra = {}) => ({
     date: "2027-01-06",
     durationMinutes: 60,
-    courts: [{ courtId: ID, starts: [{ ...start, ...extra }] }],
+    bookableFrom: start.startsAt,
+    courts: [
+      {
+        courtId: ID,
+        open: [{ startsAt: start.startsAt, endsAt: start.endsAt }],
+        starts: [{ ...start, ...extra }],
+      },
+    ],
   });
 
   it("página e disponibilidade recusam qualquer dado de quem reservou", () => {

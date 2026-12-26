@@ -57,13 +57,17 @@ export const availabilityQuery = z.strictObject({
   durationMinutes: z.coerce.number().pipe(publicDuration),
 });
 
-/** Só os inícios livres. O que ocupa os demais nunca aparece. */
+/** Os inícios livres e quando cada quadra abre. O que ocupa os demais nunca aparece. */
 export const availability = z.strictObject({
   date: localDate,
   durationMinutes: publicDuration,
+  /** Agora mais a antecedência da quadra: antes disso não dá mais para reservar. */
+  bookableFrom: instant,
   courts: z.array(
     z.strictObject({
       courtId: id,
+      /** Em ordem, com as faixas coladas já juntas. Vazio: fechada no dia. */
+      open: z.array(z.strictObject({ startsAt: instant, endsAt: instant })),
       starts: z.array(
         z.strictObject({
           startsAt: instant,

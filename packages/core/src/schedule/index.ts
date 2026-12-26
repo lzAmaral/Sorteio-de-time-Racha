@@ -31,6 +31,7 @@ export {
 } from "./plan";
 export type { DayPrices, HoursGroup, PriceException, PricePlan } from "./plan";
 export {
+  formatClosing,
   formatDate,
   formatDay,
   formatLongDate,
@@ -42,12 +43,14 @@ export {
 export {
   courtDay,
   DAY_PERIODS,
+  dayRows,
   dayStarts,
   longestDuration,
+  longestFrom,
   operatingDateOf,
   summarizePeriods,
 } from "./day";
-export type { CourtDay, DayPeriod, DayStart, PeriodSummary } from "./day";
+export type { CourtDay, DayPeriod, DayRow, DayStart, PeriodSummary } from "./day";
 export { bookingMessage, firstName, freeHoursMessage } from "./messages";
 export { weeklyOccurrences } from "./weekly";
 export type { WeeklyOccurrence } from "./weekly";

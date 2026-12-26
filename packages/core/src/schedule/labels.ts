@@ -28,6 +28,12 @@ export function formatTime(time: string): string {
   return `${Number(hour)}h${minute === "00" ? "" : minute}`;
 }
 
+/** Até que horas fica aberta: "até as 23h", "até a 1h", "até a meia-noite". */
+export function formatClosing(time: string): string {
+  if (time === "00:00") return "até a meia-noite";
+  return `até ${Number(time.split(":")[0]) === 1 ? "a" : "as"} ${formatTime(time)}`;
+}
+
 /** "2026-12-23" → "qua., 23/12". */
 export function formatDate(date: string): string {
   const [, month, day] = date.split("-");

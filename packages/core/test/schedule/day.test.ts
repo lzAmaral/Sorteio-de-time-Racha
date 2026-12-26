@@ -3,10 +3,12 @@ import {
   addDays,
   availableStarts,
   courtDay,
+  dayRows,
   dayStarts,
   formatTimeRange,
   localDayInterval,
   longestDuration,
+  longestFrom,
   operatingDateOf,
   summarizePeriods,
 } from "../../src/schedule";
@@ -219,5 +221,119 @@ describe("longestDuration", () => {
   it("é zero em cima de outra", () => {
     expect(longestDuration(at("2026-12-25 20:30"), busy)).toBe(0);
     expect(longestDuration(at("2026-12-25 21:30"), busy)).toBe(0);
+  });
+});
+
+describe("dayRows", () => {
+  const FULL = [day(5, "16:00", "23:00")];
+  /** As linhas de sexta, como "17h às 18h livre". */
+  function rows({
+    busy = [] as Interval[],
+    now = "2026-12-24 12:00",
+    chosen,
+    openingHours = FULL,
+  }: { busy?: Interval[]; now?: string; chosen?: Interval; openingHours?: OpeningHours[] } = {}) {
+    const starts = availableStarts({
+      openingHours,
+      busy,
+      date: FRIDAY,
+      durationMinutes: 60,
+      now: at(now),
+    }).map(({ startsAt }) => startsAt);
+    const { open } = courtDay({ openingHours, busy: [], date: FRIDAY });
+    return dayRows({ open, starts, bookableFrom: at(now), chosen }).map(
+      (row) => `${formatTimeRange(row)} ${row.kind}`,
+    );
+  }
+
+  it("junta o ocupado em sequência e abre o livre de hora em hora", () => {
+    const busy = [
+      between("2026-12-25 18:00", "2026-12-25 19:00"),
+      between("2026-12-25 19:00", "2026-12-25 20:30"),
+    ];
+    expect(rows({ busy })).toEqual([
+      "16h às 17h livre",
+      "17h às 18h livre",
+      "18h às 20h30 ocupado",
+      "20h30 às 21h30 livre",
+      "21h30 às 23h livre",
+    ]);
+  });
+
+  it("para no escolhido e recomeça no fim dele", () => {
+    expect(rows({ chosen: between("2026-12-25 19:00", "2026-12-25 20:30") })).toEqual([
+      "16h às 17h livre",
+      "17h às 18h livre",
+      "18h às 19h livre",
+      "19h às 20h30 escolhido",
+      "20h30 às 21h30 livre",
+      "21h30 às 23h livre",
+    ]);
+  });
+
+  it("mantém a meia hora de antes do escolhido, e não a de depois", () => {
+    expect(rows({ chosen: between("2026-12-25 16:30", "2026-12-25 22:30") })).toEqual([
+      "16h às 16h30 livre",
+      "16h30 às 22h30 escolhido",
+    ]);
+  });
+
+  it("deixa de fora o que já passou", () => {
+    expect(rows({ now: "2026-12-25 20:10" })).toEqual(["20h30 às 21h30 livre", "21h30 às 23h livre"]);
+    expect(rows({ now: "2026-12-25 23:10" })).toEqual([]);
+  });
+
+  it("mostra como ocupado o buraco em que não cabe uma hora", () => {
+    const busy = [
+      between("2026-12-25 16:00", "2026-12-25 18:00"),
+      between("2026-12-25 18:30", "2026-12-25 23:00"),
+    ];
+    expect(rows({ busy })).toEqual(["16h às 23h ocupado"]);
+  });
+
+  it("não mostra o intervalo em que a quadra está fechada", () => {
+    const openingHours = [day(5, "10:00", "12:00"), day(5, "18:00", "20:00")];
+    expect(rows({ openingHours })).toEqual([
+      "10h às 11h livre",
+      "11h às 12h livre",
+      "18h às 19h livre",
+      "19h às 20h livre",
+    ]);
+  });
+
+  it("cobre o dia sem sobrepor, e toda linha livre dá para reservar", () => {
+    const rng = seededRng(11);
+    for (let i = 0; i < 200; i++) {
+      const busy: Interval[] = [];
+      let block = Math.floor(rng() * 4);
+      while (block < 13) {
+        const length = 1 + Math.floor(rng() * 5);
+        const startsAt = at("2026-12-25 16:00") + block * 30 * 60_000;
+        busy.push({ startsAt, endsAt: startsAt + length * 30 * 60_000 });
+        block += length + Math.floor(rng() * 6);
+      }
+      const context = { openingHours: FULL, busy, date: FRIDAY, durationMinutes: 60, now: 0 };
+      const starts = availableStarts(context).map(({ startsAt }) => startsAt);
+      const { open } = courtDay(context);
+      const list = dayRows({ open, starts, bookableFrom: 0 });
+      expect(list[0]!.startsAt).toBe(open[0]!.startsAt);
+      expect(list.at(-1)!.endsAt).toBe(open[0]!.endsAt);
+      list.slice(1).forEach((row, j) => expect(row.startsAt).toBe(list[j]!.endsAt));
+      for (const { kind, startsAt } of list) expect(starts.includes(startsAt)).toBe(kind === "livre");
+    }
+  });
+});
+
+describe("longestFrom", () => {
+  const starts = ["19:00", "19:30", "20:00", "22:00"].map((time) => at(`2026-12-25 ${time}`));
+
+  it("soma os inícios seguidos", () => {
+    expect(longestFrom(starts[0]!, starts)).toBe(120);
+    expect(longestFrom(starts[2]!, starts)).toBe(60);
+    expect(longestFrom(starts[3]!, starts)).toBe(60);
+  });
+
+  it("é zero no que não está livre", () => {
+    expect(longestFrom(at("2026-12-25 20:30"), starts)).toBe(0);
   });
 });
