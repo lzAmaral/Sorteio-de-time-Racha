@@ -3,7 +3,7 @@
 import { cents, priceRules } from "@racha/contracts";
 import type { Court } from "@racha/contracts";
 import {
-  formatTime,
+  formatHours,
   formatWeekdays,
   parseCents,
   pricePlanFromRules,
@@ -178,8 +178,8 @@ export function PricesStep({ accountId, arena, setArena, isEditing, onDone, onBa
         {same
           ? editor(0)
           : saved.map((court, index) => (
-              <section key={court.id} className="grid gap-3 not-first:border-t not-first:pt-6">
-                <h2 className="text-lg font-semibold break-words">{court.name}</h2>
+              <section key={court.id} className="grid gap-4 border-divider not-first:border-t not-first:pt-6">
+                <h2 className="type-title break-words">{court.name}</h2>
                 {editor(index)}
               </section>
             ))}
@@ -223,7 +223,7 @@ function missingPrice(
   for (const { weekdays, parts } of weeklyPrices(openingHours, rules)) {
     const missing = parts.find(({ centsPerHour }) => centsPerHour === null);
     if (missing) {
-      return `${formatWeekdays(weekdays)}, das ${formatTime(missing.start)} às ${formatTime(missing.end)}`;
+      return `${formatWeekdays(weekdays)}, das ${formatHours(missing.start, missing.end)}`;
     }
   }
   return undefined;

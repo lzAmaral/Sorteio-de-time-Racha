@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { arenaRequestId } from "../drafts";
 import { formatPhone } from "../format";
 import { createArena, patchArena } from "../save";
-import { SwitchAccount } from "../sign-out";
+import { AccountLine } from "../sign-out";
 import { StepForm } from "./step-form";
 import { useStepForm } from "./use-step-form";
 import type { StepProps } from "./use-step-form";
@@ -76,6 +76,7 @@ export function ArenaStep({ accountId, arena, setArena, isEditing, onDone, onBac
             autoCapitalize="words"
             enterKeyHint="next"
             maxLength={60}
+            className="text-ellipsis"
             aria-invalid={!!errors.name}
             aria-describedby="name-error"
             {...register("name")}
@@ -115,6 +116,7 @@ export function ArenaStep({ accountId, arena, setArena, isEditing, onDone, onBac
             autoCapitalize="words"
             enterKeyHint="next"
             maxLength={40}
+            className="text-ellipsis"
             aria-invalid={!!errors.city}
             aria-describedby="city-error"
             {...register("city")}
@@ -123,9 +125,7 @@ export function ArenaStep({ accountId, arena, setArena, isEditing, onDone, onBac
         </Field>
 
         <Field data-invalid={!!errors.address}>
-          <FieldLabel htmlFor="address">
-            Endereço <span className="font-normal text-muted-foreground">(opcional)</span>
-          </FieldLabel>
+          <FieldLabel htmlFor="address">Endereço (opcional)</FieldLabel>
           <Input
             id="address"
             placeholder="Rua, número e bairro"
@@ -133,6 +133,7 @@ export function ArenaStep({ accountId, arena, setArena, isEditing, onDone, onBac
             autoCapitalize="words"
             enterKeyHint="done"
             maxLength={120}
+            className="text-ellipsis"
             aria-invalid={!!errors.address}
             aria-describedby="address-error"
             {...register("address")}
@@ -140,7 +141,7 @@ export function ArenaStep({ accountId, arena, setArena, isEditing, onDone, onBac
           <FieldError id="address-error">{errors.address?.message}</FieldError>
         </Field>
       </FieldGroup>
-      {!arena && <SwitchAccount />}
+      {!arena && <AccountLine action="Trocar" />}
     </StepForm>
   );
 }

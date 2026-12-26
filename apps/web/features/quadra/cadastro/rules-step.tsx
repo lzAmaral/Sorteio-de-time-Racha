@@ -25,10 +25,13 @@ interface Values {
 const policyFor = (hours: number) =>
   `Cancelando até ${hours} horas antes, o valor é devolvido. Depois disso, não há devolução.`;
 
-const POLICIES = [6, 12, 24].map((hours) => ({ label: `${hours} horas antes`, text: policyFor(hours) }));
+const POLICIES = [6, 12, 24].map((hours) => ({ label: `${hours}h antes`, text: policyFor(hours) }));
 
 const LEAD_MINUTES = [0, 60, 120, 360, 1440];
 const HOLD_MINUTES = [30, 60, 120, 360];
+
+/** Três por linha: com o texto curto, cabem em 360 px. */
+const THREE_COLUMNS = "[&>div]:grid [&>div]:grid-cols-3";
 
 /** Um dia para desistir, uma hora para se organizar e uma hora para responder. */
 const SUGGESTED: Values = {
@@ -84,13 +87,14 @@ export function RulesStep({ accountId, arena, setArena, isEditing, onDone, onBac
         onDone();
       }}
     >
-      <div className="grid gap-7">
+      <div className="grid gap-6">
         <div>
-          <OptionGroup legend="Cancelamento com devolução">
+          <OptionGroup legend="Cancelamento com devolução até" className={THREE_COLUMNS}>
             {POLICIES.map(({ label, text }) => (
               <Option
                 key={label}
                 name="policy"
+                className="px-2"
                 checked={!isCustom && policy === text}
                 onChange={() => {
                   setValue("isCustom", false);
@@ -102,6 +106,7 @@ export function RulesStep({ accountId, arena, setArena, isEditing, onDone, onBac
             ))}
             <Option
               name="policy"
+              className="px-2"
               checked={isCustom}
               onChange={() => setValue("isCustom", true, { shouldDirty: true })}
             >
@@ -113,7 +118,7 @@ export function RulesStep({ accountId, arena, setArena, isEditing, onDone, onBac
               <Textarea
                 aria-label="Regra de cancelamento"
                 placeholder="Escreva a sua regra. Em branco, a página não fala de cancelamento."
-                className="mt-3 min-h-24"
+                className="mt-2"
                 maxLength={500}
                 aria-invalid={!!errors.policy}
                 {...register("policy")}
@@ -121,7 +126,7 @@ export function RulesStep({ accountId, arena, setArena, isEditing, onDone, onBac
               <FieldError className="mt-2">{errors.policy?.message}</FieldError>
             </>
           ) : (
-            policy && <FieldDescription className="pt-3">{policy}</FieldDescription>
+            policy && <FieldDescription className="pt-2">{policy}</FieldDescription>
           )}
         </div>
 
@@ -129,7 +134,7 @@ export function RulesStep({ accountId, arena, setArena, isEditing, onDone, onBac
           legend="O cliente pode pedir até"
           options={LEAD_MINUTES}
           value={minLeadMinutes}
-          labelOf={(minutes) => (minutes === 0 ? "Na hora" : `${formatMinutes(minutes)} antes`)}
+          labelOf={(minutes) => (minutes === 0 ? "Na hora" : `${shortMinutes(minutes)} antes`)}
           onChange={(minutes) => setValue("minLeadMinutes", minutes, { shouldDirty: true })}
         />
 
@@ -137,7 +142,7 @@ export function RulesStep({ accountId, arena, setArena, isEditing, onDone, onBac
           legend="Tempo para você responder"
           options={HOLD_MINUTES}
           value={holdMinutes}
-          labelOf={formatMinutes}
+          labelOf={(minutes) => (minutes < 60 ? shortMinutes(minutes) : formatMinutes(minutes))}
           onChange={(minutes) => setValue("holdMinutes", minutes, { shouldDirty: true })}
           help="Enquanto isso, o horário fica reservado para quem pediu. Depois, volta a ficar livre."
         />
@@ -166,17 +171,27 @@ function Minutes({
   const all = [...new Set([...options, value])].sort((a, b) => a - b);
   return (
     <div>
-      <OptionGroup legend={legend}>
+      <OptionGroup legend={legend} className={THREE_COLUMNS}>
         {all.map((minutes) => (
-          <Option key={minutes} name={name} checked={minutes === value} onChange={() => onChange(minutes)}>
+          <Option
+            key={minutes}
+            name={name}
+            className="px-2"
+            checked={minutes === value}
+            onChange={() => onChange(minutes)}
+          >
             {labelOf(minutes)}
           </Option>
         ))}
       </OptionGroup>
-      {help && <FieldDescription className="pt-3">{help}</FieldDescription>}
+      {help && <FieldDescription className="pt-2">{help}</FieldDescription>}
     </div>
   );
 }
+
+/** "30 min", "1h", "1h30", "24h". */
+const shortMinutes = (minutes: number) =>
+  minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h${minutes % 60 || ""}`;
 
 /** Quem nunca passou por aqui vê as sugestões; quem edita vê o que está valendo. */
 function savedValues(

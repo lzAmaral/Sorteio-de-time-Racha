@@ -1,12 +1,13 @@
 import type { Weekday } from "@racha/core";
 import { formatCents, formatTime, formatWeekdays } from "@racha/core";
 import type { DayPrices } from "@racha/core";
-import { Plus, X } from "lucide-react";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Option, OptionGroup } from "@/components/ui/option";
 import { Separator } from "@/components/ui/separator";
+import { RemoveButton } from "./remove-button";
 import { DAY, minutesOf, TimeSelect } from "./time-select";
 import { WeekdayPicker } from "./weekday-picker";
 
@@ -36,14 +37,14 @@ const MAX_EXCEPTIONS = 4;
 
 const isWholeDay = ({ start, end }: ExceptionValues) => start === "" && end === "";
 const isNight = ({ start, end }: ExceptionValues) => start >= "17:00" && end === "";
+const isWeekend = (exception: ExceptionValues) =>
+  isWholeDay(exception) &&
+  exception.weekdays.length > 0 &&
+  exception.weekdays.every((day) => WEEKEND.includes(day));
 
-/** O mesmo nome do botão que criou, enquanto for verdade. */
-function titleOf(exception: ExceptionValues): string {
-  const { weekdays } = exception;
-  if (isNight(exception)) return "À noite";
-  const isWeekend = weekdays.length > 0 && weekdays.every((day) => WEEKEND.includes(day));
-  return isWholeDay(exception) && isWeekend ? "Fim de semana" : "Outro valor";
-}
+/** O mesmo nome da opção que criou, enquanto for verdade. */
+const titleOf = (exception: ExceptionValues) =>
+  isNight(exception) ? "À noite" : isWeekend(exception) ? "Fim de semana" : "Outro valor";
 
 /** Valor de sempre e, para quem precisa, outro valor à noite, no fim de semana ou quando for. */
 export function PriceEditor({
@@ -76,14 +77,30 @@ export function PriceEditor({
   const add = (exception: Omit<ExceptionValues, "price">) =>
     onChange({ ...value, exceptions: [...exceptions, { ...exception, price: "" }] });
 
-  const hasWeekend = exceptions.some((item) => isWholeDay(item));
-  const hasNight = exceptions.some(isNight);
-  /** Dias que já têm um valor para o dia inteiro não entram na noite: valeria o errado. */
-  const nightDays = openDays.filter(
+  const drop = (isOut: (item: ExceptionValues) => boolean) =>
+    onChange({ ...value, exceptions: exceptions.filter((item) => !isOut(item)) });
+
+  /** Dia que já tem um valor para o dia inteiro não entra em outro atalho: valeria o errado. */
+  const freeDays = openDays.filter(
     (day) => !exceptions.some((item) => isWholeDay(item) && item.weekdays.includes(day)),
   );
-  const canSplitNight = openSpan.from < 18 * 60 && openSpan.until > 18 * 60;
-  const weekend = WEEKEND.filter((day) => openDays.includes(day));
+  const weekend = WEEKEND.filter((day) => freeDays.includes(day));
+  /** Marcar cria o valor, com os dias e a hora de costume; desmarcar tira. */
+  const shortcuts = [
+    {
+      name: "À noite",
+      matches: isNight,
+      isPossible: openSpan.from < 18 * 60 && openSpan.until > 18 * 60,
+      exception: { weekdays: freeDays, start: "18:00", end: "" },
+    },
+    {
+      name: "Fim de semana",
+      matches: isWeekend,
+      isPossible: weekend.length > 0 && openDays.length > weekend.length,
+      exception: { weekdays: weekend, start: "", end: "" },
+    },
+  ];
+  const isFull = exceptions.length >= MAX_EXCEPTIONS;
 
   return (
     <div className="grid gap-6">
@@ -92,33 +109,64 @@ export function PriceEditor({
         value={value.price}
         onChange={(price) => onChange({ ...value, price })}
         error={errors?.price}
-        large
       />
+
+      <OptionGroup
+        legend="Cobra diferente em algum horário?"
+        className="[&>div]:grid [&>div]:grid-cols-2"
+      >
+        {shortcuts.map(({ name, matches, isPossible, exception }) => {
+          const isOn = exceptions.some(matches);
+          return (
+            (isOn || (isPossible && !isFull)) && (
+              <Option
+                key={name}
+                multiple
+                className="px-2"
+                checked={isOn}
+                onChange={() => (isOn ? drop(matches) : add(exception))}
+              >
+                {name}
+              </Option>
+            )
+          );
+        })}
+        {!isFull && (
+          <Button
+            type="button"
+            variant="outline"
+            className="px-2 font-normal"
+            onClick={() => add({ weekdays: [], start: "", end: "" })}
+          >
+            Outro horário
+          </Button>
+        )}
+      </OptionGroup>
 
       {exceptions.map((item, index) => (
         <div key={index} className="grid gap-4">
           <Separator />
-          <div className="-my-1 flex items-center justify-between">
-            <h3 className="font-semibold">{titleOf(item)}</h3>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              aria-label="Tirar este valor"
-              onClick={() =>
-                onChange({ ...value, exceptions: exceptions.filter((_, i) => i !== index) })
-              }
-            >
-              <X />
-            </Button>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="type-title">{titleOf(item)}</h3>
+            <RemoveButton label="Tirar este valor" onClick={() => drop((other) => other === item)} />
           </div>
-          <MoneyField
-            label="Valor por hora"
-            value={item.price}
-            onChange={(price) => update(index, { price })}
-            error={errors?.exceptions[index]?.price}
-            autoFocus={item.price === ""}
-          />
+          <div className="grid grid-cols-2 gap-2">
+            <TimeSelect
+              label="A partir de"
+              value={item.start}
+              from={openSpan.from}
+              until={openSpan.until - 30}
+              empty="Quando abre"
+              onChange={(start) => update(index, { start, ...(start === item.end && { end: "" }) })}
+            />
+            <MoneyField
+              label="Valor por hora"
+              value={item.price}
+              onChange={(price) => update(index, { price })}
+              error={errors?.exceptions[index]?.price}
+              autoFocus={item.price === ""}
+            />
+          </div>
           <WeekdayPicker
             legend="Dias com este valor"
             value={item.weekdays}
@@ -131,63 +179,21 @@ export function PriceEditor({
             }
             error={errors?.exceptions[index]?.weekdays}
           />
-          <div className="grid grid-cols-2 gap-3">
-            <TimeSelect
-              label="Começa"
-              value={item.start}
-              from={openSpan.from}
-              until={openSpan.until - 30}
-              empty="Quando abre"
-              onChange={(start) => update(index, { start, ...(start === item.end && { end: "" }) })}
-            />
-            <TimeSelect
-              label="Termina"
-              value={item.end}
-              from={(item.start ? minutesAfterOpening(item.start, openSpan.from) : openSpan.from) + 30}
-              until={openSpan.until}
-              empty="Quando fecha"
-              onChange={(end) => update(index, { end })}
-            />
-          </div>
+          <TimeSelect
+            label="Até"
+            value={item.end}
+            from={(item.start ? minutesAfterOpening(item.start, openSpan.from) : openSpan.from) + 30}
+            until={openSpan.until}
+            empty="Quando fecha"
+            onChange={(end) => update(index, { end })}
+          />
         </div>
       ))}
-
-      {exceptions.length < MAX_EXCEPTIONS && (
-        <fieldset className="border-t pt-5">
-          <legend className="sr-only">Cobrar outro valor</legend>
-          <p className="mb-3 font-medium">
-            {exceptions.length > 0 ? "Mais algum valor diferente?" : "Cobra diferente em algum horário?"}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {canSplitNight && !hasNight && (
-              <AddButton onClick={() => add({ weekdays: [...nightDays], start: "18:00", end: "" })}>
-                À noite
-              </AddButton>
-            )}
-            {weekend.length > 0 && openDays.length > weekend.length && !hasWeekend && (
-              <AddButton onClick={() => add({ weekdays: weekend, start: "", end: "" })}>
-                Fim de semana
-              </AddButton>
-            )}
-            <AddButton onClick={() => add({ weekdays: [], start: "", end: "" })}>
-              Outro horário
-            </AddButton>
-          </div>
-        </fieldset>
-      )}
 
       {exceptions.length > 0 && result.some(({ parts }) => parts.some((part) => part.centsPerHour)) && (
         <WeekPrices result={result} />
       )}
     </div>
-  );
-}
-
-function AddButton({ children, onClick }: { children: string; onClick: () => void }) {
-  return (
-    <Button type="button" variant="outline" onClick={onClick}>
-      <Plus /> {children}
-    </Button>
   );
 }
 
@@ -198,22 +204,26 @@ const minutesAfterOpening = (time: string, open: number) =>
 /** O resultado em palavras, para conferir sem fazer conta. */
 function WeekPrices({ result }: { result: DayPrices[] }) {
   return (
-    <section className="rounded-lg bg-muted p-3">
+    <section className="rounded-lg bg-muted p-4">
       <h3 className="font-semibold">Como fica</h3>
-      <dl className="mt-2 grid gap-2.5">
+      <dl className="mt-1 grid gap-3">
         {result.map(({ weekdays, parts }) => (
-          <div key={weekdays.join()}>
-            <dt className="text-sm text-muted-foreground first-letter:uppercase">
+          <div key={weekdays.join()} className="grid gap-1">
+            <dt className={result.length > 1 ? "text-muted-foreground first-letter:uppercase" : "sr-only"}>
               {formatWeekdays(weekdays)}
             </dt>
             {parts.map(({ start, end, centsPerHour }) => (
-              <dd key={start} className="flex justify-between gap-3 tabular-nums">
+              <dd key={start} className="flex justify-between gap-3">
                 <span>
-                  {formatTime(start)} às {formatTime(end)}
+                  Das {formatTime(start)} às {formatTime(end)}
                 </span>
-                <span className={centsPerHour === null ? "text-destructive" : "font-medium"}>
-                  {centsPerHour === null ? "Falta o valor" : formatCents(centsPerHour, { short: true })}
-                </span>
+                {centsPerHour === null ? (
+                  <span className="font-semibold text-destructive">Falta o valor</span>
+                ) : (
+                  <span className="font-semibold">
+                    {formatCents(centsPerHour, { short: true })} por hora
+                  </span>
+                )}
               </dd>
             ))}
           </div>
@@ -236,7 +246,6 @@ export function MoneyField({
   onChange,
   error,
   help,
-  large = false,
   autoFocus,
 }: {
   label: string;
@@ -244,7 +253,6 @@ export function MoneyField({
   onChange: (value: string) => void;
   error?: string;
   help?: string;
-  large?: boolean;
   autoFocus?: boolean;
 }) {
   const id = useId();
@@ -254,7 +262,7 @@ export function MoneyField({
       <div className="relative">
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground ${large ? "text-xl" : ""}`}
+          className="pointer-events-none absolute inset-y-0 left-4 flex items-center"
         >
           R$
         </span>
@@ -269,7 +277,7 @@ export function MoneyField({
           autoFocus={autoFocus}
           aria-invalid={!!error}
           aria-describedby={error ? `${id}-error` : help && `${id}-help`}
-          className={large ? "h-14 pl-12 text-2xl font-semibold tabular-nums" : "pl-10 tabular-nums"}
+          className="pl-10"
         />
       </div>
       {help && !error && <FieldDescription id={`${id}-help`}>{help}</FieldDescription>}

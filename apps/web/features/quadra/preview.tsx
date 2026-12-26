@@ -6,10 +6,11 @@ import {
   availableStarts,
   bookingPriceCents,
   courtDay,
+  formatCents,
   unpricedOpeningHours,
   utcToLocal,
 } from "@racha/core";
-import { ArrowLeft } from "lucide-react";
+import { cn } from "cn";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -17,7 +18,7 @@ import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { api, isApiError, messageOf } from "@/lib/api";
-import { ArenaPage, BookingSummary, fittingDuration, NoSlots } from "./arena-page";
+import { ArenaPage, fittingDuration, NoSlots } from "./arena-page";
 import type { BookingChoice, Duration, OpenDay, Start } from "./arena-page";
 import { PanelGate, usePanel } from "./panel";
 import { Published } from "./published";
@@ -68,17 +69,17 @@ function Preview({ arena }: { arena: Arena }) {
   if (isPublished) return <Published arena={arena} />;
   return (
     <>
-      <div className="sticky top-0 z-20 -mx-4 flex h-13 items-center gap-1 bg-selected px-2 text-selected-foreground">
-        <Link
-          href="/painel/cadastro"
-          aria-label="Voltar ao cadastro"
-          className="grid size-11 place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-selected-foreground"
-        >
-          <ArrowLeft aria-hidden="true" className="size-5" />
-        </Link>
-        <p className="font-medium">
+      <div className="sticky top-0 z-20 -mx-4 flex min-h-11 items-center gap-3 bg-selected px-4 text-selected-foreground">
+        <p className="min-w-0 flex-1 font-semibold">
           {arena.publishedAt === null ? "Prévia: só você está vendo" : "Prévia, sem as reservas feitas"}
         </p>
+        <Link
+          href="/painel"
+          aria-label="Sair da prévia"
+          className="-mr-2 flex h-11 min-w-11 shrink-0 items-center justify-center rounded-lg px-2 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-selected-foreground focus-visible:ring-inset"
+        >
+          Sair
+        </Link>
       </div>
       <main className="flex-1">
         <ArenaPage
@@ -91,24 +92,17 @@ function Preview({ arena }: { arena: Arena }) {
           empty={<NoSlots title={emptyTitle(arena, choice)} />}
         />
       </main>
-      <PublishBar
-        arena={arena}
-        today={today}
-        start={start}
-        onPublished={() => setPublished(true)}
-      />
+      <PublishBar arena={arena} start={start} onPublished={() => setPublished(true)} />
     </>
   );
 }
 
 function PublishBar({
   arena,
-  today,
   start,
   onPublished,
 }: {
   arena: Arena;
-  today: string;
   start: Start | undefined;
   onPublished: () => void;
 }) {
@@ -136,38 +130,35 @@ function PublishBar({
 
   return (
     <ActionBar className="flex-wrap">
-      {failure !== undefined && <Alert variant="destructive">{messageOf(failure)}</Alert>}
-      {/* Em uma linha só dele: ao lado de "Publicar", o valor parece o preço de publicar. */}
-      {start && (
-        <div className="flex w-full items-center justify-between gap-3">
-          <p className="text-muted-foreground">O cliente paga</p>
-          <div className="text-right">
-            <BookingSummary start={start} today={today} />
-          </div>
-        </div>
+      {failure !== undefined && (
+        <Alert variant="destructive" title="A página não foi publicada">
+          {messageOf(failure)}
+        </Alert>
       )}
+      <p aria-live="polite" className="w-full text-center text-muted-foreground empty:absolute">
+        {start && `Aqui o cliente pagaria ${formatCents(start.priceCents)}.`}
+      </p>
+      <Link href="/painel/cadastro" className={cn(buttonVariants({ size: "lg", variant: "outline" }))}>
+        Editar
+      </Link>
       {pending ? (
-        <Link
-          href={`/painel/cadastro?passo=${pending}`}
-          className={buttonVariants({ size: "lg", className: "w-full" })}
-        >
+        <Link href={`/painel/cadastro?passo=${pending}`} className={MAIN_ACTION}>
           Completar cadastro
         </Link>
       ) : arena.publishedAt !== null ? (
-        <a
-          href={`/q/${arena.slug}`}
-          className={buttonVariants({ size: "lg", className: "w-full" })}
-        >
+        <a href={`/q/${arena.slug}`} className={MAIN_ACTION}>
           Abrir a página
         </a>
       ) : (
-        <Button size="lg" className="w-full" loading={isPublishing} onClick={publish}>
+        <Button size="lg" className="flex-1" loading={isPublishing} onClick={publish}>
           {isPublishing ? "Publicando…" : "Publicar"}
         </Button>
       )}
     </ActionBar>
   );
 }
+
+const MAIN_ACTION = buttonVariants({ size: "lg", className: "flex-1" });
 
 type CourtAndDate = Pick<BookingChoice, "date" | "courtId">;
 

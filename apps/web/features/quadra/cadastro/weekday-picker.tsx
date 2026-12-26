@@ -3,18 +3,18 @@ import { FieldError } from "@/components/ui/field";
 import { Option, OptionGroup } from "@/components/ui/option";
 
 const DAYS: { value: Weekday; short: string; name: string }[] = [
-  { value: 1, short: "seg", name: "Segunda" },
-  { value: 2, short: "ter", name: "Terça" },
-  { value: 3, short: "qua", name: "Quarta" },
-  { value: 4, short: "qui", name: "Quinta" },
-  { value: 5, short: "sex", name: "Sexta" },
-  { value: 6, short: "sáb", name: "Sábado" },
-  { value: 0, short: "dom", name: "Domingo" },
+  { value: 1, short: "seg.", name: "Segunda" },
+  { value: 2, short: "ter.", name: "Terça" },
+  { value: 3, short: "qua.", name: "Quarta" },
+  { value: 4, short: "qui.", name: "Quinta" },
+  { value: 5, short: "sex.", name: "Sexta" },
+  { value: 6, short: "sáb.", name: "Sábado" },
+  { value: 0, short: "dom.", name: "Domingo" },
 ];
 
 export const ALL_DAYS = DAYS.map(({ value }) => value);
 
-/** Os sete dias em uma linha, que cabe em 360 px com 44 px por dia. */
+/** Os sete dias, quatro por linha: com a letra em 16 px, os sete não cabem em uma. */
 export function WeekdayPicker({
   legend = "Dias",
   single = false,
@@ -31,7 +31,7 @@ export function WeekdayPicker({
 }) {
   return (
     <div>
-      <OptionGroup legend={legend} className="-mx-1 [&>div]:gap-1 [&>div]:flex-nowrap [&>legend]:mx-1">
+      <OptionGroup legend={legend} className="[&>div]:grid [&>div]:grid-cols-4">
         {DAYS.map((day) => (
           <Option
             key={day.value}
@@ -41,7 +41,7 @@ export function WeekdayPicker({
             aria-invalid={!!error}
             checked={value.includes(day.value)}
             onChange={() => onToggle(day.value)}
-            className="min-w-0 flex-1 px-0"
+            className="min-w-0 px-0"
           >
             {day.short}
           </Option>

@@ -1,13 +1,11 @@
 "use client";
 
 import type { Account, Arena } from "@racha/contracts";
-import { WifiOff } from "lucide-react";
 import useSWR from "swr";
-import { Button } from "@/components/ui/button";
 import { getAccount } from "@/features/conta/session";
 import { SignIn } from "@/features/conta/sign-in";
-import { api, isApiError, messageOf } from "@/lib/api";
-import { BrandHeader } from "./brand-header";
+import { LoadProblem } from "@/features/reserva/problem";
+import { api, isApiError } from "@/lib/api";
 
 export interface Panel {
   account: Account;
@@ -63,41 +61,21 @@ export function PanelGate({
 
   if (panel && (keepWhenSignedOut || !signedOut)) return children(panel);
   if (signedOut) {
-    return (
-      <>
-        <BrandHeader />
-        <SignIn problem={error.code === "not_implemented" ? error.message : undefined} />
-      </>
-    );
+    return <SignIn problem={error.code === "not_implemented" ? error.message : undefined} />;
   }
-  if (error) {
-    return (
-      <>
-        <BrandHeader />
-        <main className="flex flex-1 flex-col items-center justify-center gap-4 pb-24 text-center">
-          <WifiOff aria-hidden="true" className="size-8 text-muted-foreground" />
-          <p className="text-lg text-balance">{messageOf(error)}</p>
-          <Button size="lg" loading={isLoading} onClick={reload}>
-            {isLoading ? "Tentando…" : "Tentar de novo"}
-          </Button>
-        </main>
-      </>
-    );
-  }
+  if (error) return <LoadProblem error={error} isLoading={isLoading} onRetry={reload} />;
   return <PanelSkeleton />;
 }
 
-/** Ocupa a tela enquanto carrega, com o topo já no lugar. */
+/** Os lugares da tela, em cal, enquanto a conta e a quadra chegam. */
 export function PanelSkeleton() {
   return (
-    <>
-      <BrandHeader />
-      <div role="status" aria-label="Carregando" className="grid gap-4 pt-2">
-        <div className="h-8 w-3/5 animate-pulse rounded-lg bg-muted" />
-        <div className="h-5 w-4/5 animate-pulse rounded-lg bg-muted" />
-        <div className="mt-2 h-11 animate-pulse rounded-lg bg-muted" />
-        <div className="h-11 animate-pulse rounded-lg bg-muted" />
-      </div>
-    </>
+    <div role="status" aria-label="Carregando" className="grid gap-3 pt-8">
+      <div className="h-9 w-3/5 rounded-sm bg-muted" />
+      <div className="mb-3 h-6 w-4/5 rounded-sm bg-muted" />
+      {[100, 100, 80, 55, 30].map((opacity, i) => (
+        <div key={i} className="h-14 rounded-lg bg-muted" style={{ opacity: `${opacity}%` }} />
+      ))}
+    </div>
   );
 }

@@ -8,8 +8,6 @@ import {
   overlappingDays,
 } from "@racha/core";
 import type { HoursGroup } from "@racha/core";
-import { cn } from "cn";
-import { Plus, X } from "lucide-react";
 import { useFieldArray, useWatch } from "react-hook-form";
 import type { FieldErrors } from "react-hook-form";
 import * as z from "zod";
@@ -23,6 +21,7 @@ import { saveStep } from "../drafts";
 import { saveCourts } from "../save";
 import { HoursEditor, USUAL_HOURS } from "./hours-editor";
 import type { HoursErrors } from "./hours-editor";
+import { RemoveButton } from "./remove-button";
 import { SameForAll } from "./same-for-all";
 import { StepForm } from "./step-form";
 import { useStepForm } from "./use-step-form";
@@ -178,32 +177,28 @@ export function HoursStep({ accountId, arena, setArena, isEditing, onDone, onBac
         )}
 
         {isMany && (
-          <section className={cn("grid gap-4", same && "mt-8 border-t pt-6")}>
-            <h2 className="text-lg font-semibold">Suas quadras</h2>
+          <section className={same ? "mt-8 grid gap-4" : "grid gap-4"}>
+            <h2 className="type-title">Suas quadras</h2>
             <SameForAll legend="Horário das quadras" value={same} onChange={setSame} />
             {fields.map((field, index) => (
               <div key={field.rowId} className="grid gap-4">
                 {!same && index > 0 && <Separator className="mt-2" />}
                 <div>
-                  <div className="flex items-center gap-1">
+                  <div className="relative">
                     <Input
                       aria-label={`Nome da quadra ${index + 1}`}
                       aria-invalid={!!errors?.[index]?.name}
                       autoCapitalize="words"
                       enterKeyHint="done"
                       maxLength={40}
+                      className="pr-18 text-ellipsis"
                       {...register(`courts.${index}.name`)}
                     />
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="-mr-2"
-                      aria-label={`Tirar ${courts[index]?.name || "esta quadra"}`}
+                    <RemoveButton
+                      label={`Tirar ${courts[index]?.name || "esta quadra"}`}
+                      className="absolute inset-y-0 right-4 my-auto"
                       onClick={() => removeCourt(index)}
-                    >
-                      <X />
-                    </Button>
+                    />
                   </div>
                   <FieldError className="mt-2">{errors?.[index]?.name?.message}</FieldError>
                 </div>
@@ -220,8 +215,8 @@ export function HoursStep({ accountId, arena, setArena, isEditing, onDone, onBac
         )}
 
         {courts.length < MAX_COURTS && (
-          <Button type="button" variant="outline" className="mt-4" onClick={addCourt}>
-            <Plus /> {isMany ? "Mais uma quadra" : "Tenho mais de uma quadra"}
+          <Button type="button" size="lg" variant="outline" className="mt-6 w-full" onClick={addCourt}>
+            {isMany ? "Mais uma quadra" : "Tenho mais de uma quadra"}
           </Button>
         )}
       </StepForm>

@@ -1,8 +1,9 @@
 import type { Arena } from "@racha/contracts";
-import { CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { usePanel } from "@/features/quadra/panel";
 import { Published } from "@/features/quadra/published";
@@ -61,51 +62,49 @@ export function Paid({
   });
 
   if (isPublished) return <Published arena={arena} paidUntil={formatDay(paidUntil)} />;
+  const main = buttonVariants({ size: "lg", className: "flex-1" });
   return (
-    <main className="flex flex-1 flex-col justify-center gap-6 pb-16">
-      <div role="status">
-        <CircleCheck aria-hidden="true" className="size-12 text-success" />
-        <h1 className="mt-4 text-3xl leading-tight font-semibold tracking-tight">
-          Pagamento confirmado
-        </h1>
-        <p className="mt-2 text-lg text-muted-foreground">
-          Mensalidade paga até{" "}
-          <span className="font-medium text-foreground tabular-nums">{formatDay(paidUntil)}</span>.
-          {wasPaused && " Sua página voltou a receber pedidos."}
-        </p>
-      </div>
-      {!isDraft ? (
-        <Link href="/painel" className={buttonVariants({ size: "lg" })}>
-          Ir para o início
-        </Link>
-      ) : missing.length > 0 ? (
-        <div className="grid gap-3">
-          <p>
+    <>
+      <main className="flex-1 pt-6 pb-8">
+        <div role="status">
+          <Badge variant="success">Pagamento confirmado</Badge>
+          <h1 className="mt-3 type-display">
+            Mensalidade paga até {formatDay(paidUntil)}
+          </h1>
+          {wasPaused && <p className="mt-1">Sua página voltou a receber pedidos.</p>}
+        </div>
+        {isDraft && missing.length > 0 && (
+          <p className="mt-1">
             Para publicar a página, falta completar:{" "}
-            <span className="font-medium">
+            <strong>
               {new Intl.ListFormat("pt-BR").format(missing.map((step) => STEP_NAME[step]))}
-            </span>
+            </strong>
             .
           </p>
-          <Link
-            href={`/painel/cadastro?passo=${missing[0]}`}
-            className={buttonVariants({ size: "lg" })}
-          >
+        )}
+      </main>
+      <ActionBar className="flex-wrap">
+        {!isDraft ? (
+          <Link href="/painel" className={main}>
+            Ir para a agenda
+          </Link>
+        ) : missing.length > 0 ? (
+          <Link href={`/painel/cadastro?passo=${missing[0]}`} className={main}>
             Completar cadastro
           </Link>
-        </div>
-      ) : (
-        <div className="grid gap-3">
-          {failure !== undefined && (
-            <Alert variant="destructive">
-              A página ainda não foi publicada. {messageOf(failure)}
-            </Alert>
-          )}
-          <Button size="lg" loading={isPublishing} onClick={publish}>
-            {isPublishing ? "Publicando sua página…" : "Publicar minha página"}
-          </Button>
-        </div>
-      )}
-    </main>
+        ) : (
+          <>
+            {failure !== undefined && (
+              <Alert variant="destructive" title="A página ainda não foi publicada">
+                {messageOf(failure)}
+              </Alert>
+            )}
+            <Button size="lg" className="flex-1" loading={isPublishing} onClick={publish}>
+              {isPublishing ? "Publicando sua página…" : "Publicar minha página"}
+            </Button>
+          </>
+        )}
+      </ActionBar>
+    </>
   );
 }
