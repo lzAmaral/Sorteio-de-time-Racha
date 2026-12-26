@@ -194,9 +194,11 @@ describe("horários livres", () => {
       body: {
         date: TODAY,
         durationMinutes: 60,
+        bookableFrom: NOW,
         courts: [
           {
             courtId: arena.courtId,
+            open: [{ startsAt: at(TODAY, "18:00"), endsAt: at(TODAY, "20:00") }],
             starts: ["18:00", "18:30", "19:00"].map((time) => ({
               startsAt: at(TODAY, time),
               endsAt: at(TODAY, time) + HOUR,
@@ -205,7 +207,7 @@ describe("horários livres", () => {
               priceCents: 12_000,
             })),
           },
-          { courtId: arena.otherCourtId, starts: [] },
+          { courtId: arena.otherCourtId, open: [], starts: [] },
         ].sort((a, b) => a.courtId.localeCompare(b.courtId)),
       },
     });
@@ -842,7 +844,7 @@ describe("privacidade", () => {
       return value;
     });
     expect([...keys].sort().join(" ")).toBe(
-      "courtId courts date durationMinutes endsAt priceCents starts startsAt time",
+      "bookableFrom courtId courts date durationMinutes endsAt open priceCents starts startsAt time",
     );
     // Pedido e reserva do dono recusam com a mesma resposta.
     expect(responses[1]).toEqual(responses[2]);

@@ -70,6 +70,67 @@ function holesIn(range: Interval, taken: readonly Interval[]): Interval[] {
   return holes;
 }
 
+/**
+ * Uma linha do dia na página da quadra. `livre` dá para escolher; `ocupado` junta tudo o que
+ * está tomado em sequência, sem contar quantas reservas são; `escolhido` é o que a pessoa marcou.
+ */
+export interface DayRow extends Interval {
+  kind: "livre" | "ocupado" | "escolhido";
+}
+
+/**
+ * O dia de uma quadra em linhas, como o cliente vê. O livre sai de hora em hora a partir do
+ * começo de cada buraco. Com um horário escolhido, as linhas de antes param nele e as de
+ * depois recomeçam no fim dele. O que já não dá mais tempo de reservar fica de fora.
+ */
+export function dayRows({
+  open,
+  starts,
+  bookableFrom,
+  chosen,
+}: {
+  /** Quando a quadra abre no dia, como em `CourtDay`. */
+  open: readonly Interval[];
+  /** Inícios livres para uma hora, em ordem, como em `availableStarts`. */
+  starts: readonly number[];
+  bookableFrom: number;
+  chosen?: Interval;
+}): DayRow[] {
+  const isStart = new Set(starts);
+  const free = mergeIntervals(
+    starts.map((startsAt) => ({ startsAt, endsAt: startsAt + HOUR_MS })),
+  );
+  const from = Math.ceil(bookableFrom / BLOCK_MS) * BLOCK_MS;
+  const rows = open.flatMap((range): DayRow[] => {
+    const visible = { startsAt: Math.max(range.startsAt, from), endsAt: range.endsAt };
+    if (visible.startsAt >= visible.endsAt) return [];
+    return holesIn(visible, free).map((hole) => ({ ...hole, kind: "ocupado" }));
+  });
+  for (const hole of free) {
+    const pieces = holesIn(hole, chosen ? [chosen] : []).flatMap(splitByHour);
+    // A meia hora que sobra depois do escolhido não dá para reservar sozinha.
+    rows.push(
+      ...pieces
+        .filter(({ startsAt }) => isStart.has(startsAt))
+        .map((piece): DayRow => ({ ...piece, kind: "livre" })),
+    );
+  }
+  if (chosen) rows.push({ ...chosen, kind: "escolhido" });
+  return rows.sort((a, b) => a.startsAt - b.startsAt);
+}
+
+/**
+ * Até quantos minutos dá para jogar a partir de um início, pelos inícios livres de uma hora.
+ * Zero se ele não está entre os livres.
+ */
+export function longestFrom(startsAt: number, starts: readonly number[]): number {
+  const isStart = new Set(starts);
+  if (!isStart.has(startsAt)) return 0;
+  let last = startsAt;
+  while (isStart.has(last + BLOCK_MS)) last += BLOCK_MS;
+  return (last - startsAt + HOUR_MS) / MINUTE_MS;
+}
+
 function splitByHour({ startsAt, endsAt }: Interval): Interval[] {
   const hours = Math.max(1, Math.floor((endsAt - startsAt) / HOUR_MS));
   return Array.from({ length: hours }, (_, i) => ({

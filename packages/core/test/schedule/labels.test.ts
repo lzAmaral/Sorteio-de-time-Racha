@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
+  formatClosing,
   formatDate,
   formatDay,
   formatLongDate,
@@ -62,4 +63,14 @@ it("escreve do início ao fim, passando da meia-noite", () => {
 
 it("fala do horário fixo com o gênero certo", () => {
   expect(([3, 6, 0] as const).map(formatWeekly)).toEqual(["toda quarta", "todo sábado", "todo domingo"]);
+});
+
+describe("formatClosing", () => {
+  it("concorda com a hora", () => {
+    expect(formatClosing("23:00")).toBe("até as 23h");
+    expect(formatClosing("22:30")).toBe("até as 22h30");
+    expect(formatClosing("01:00")).toBe("até a 1h");
+    expect(formatClosing("00:00")).toBe("até a meia-noite");
+    expect(formatClosing("00:30")).toBe("até as 0h30");
+  });
 });

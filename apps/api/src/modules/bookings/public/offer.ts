@@ -5,6 +5,7 @@ import {
   availableStarts,
   bookingPriceCents,
   canBook,
+  courtDay,
   localDayInterval,
   ScheduleError,
   utcToLocal,
@@ -19,7 +20,7 @@ import { busyIntervals } from "../slots";
  * mostrado como livre só é recusado se algo mudou entre um e outro.
  */
 
-/** Os inícios livres de cada quadra em um dia de funcionamento, com o preço. */
+/** Quando cada quadra abre em um dia de funcionamento e os inícios livres, com o preço. */
 export async function findAvailability(
   db: Db,
   arena: PublishedArena,
@@ -59,8 +60,10 @@ export async function findAvailability(
   return {
     date,
     durationMinutes,
+    bookableFrom: now + arena.minLeadMinutes * 60_000,
     courts: arena.courts.map((court) => ({
       courtId: court.id,
+      open: isOpen ? courtDay({ openingHours: court.openingHours, busy: [], date }).open : [],
       starts: isOpen ? startsOf(court) : [],
     })),
   };
