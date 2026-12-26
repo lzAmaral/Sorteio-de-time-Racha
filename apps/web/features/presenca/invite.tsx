@@ -1,7 +1,7 @@
 import type { BookingByLink } from "@racha/contracts";
 import { cn } from "cn";
-import { MessageCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ActionBar } from "@/components/ui/action-bar";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -32,62 +32,56 @@ function saveMaxPlayers(maxPlayers: number): void {
   }
 }
 
-/**
- * Na reserva confirmada: criar a lista de presença e mandar no grupo. O que sai daqui é
- * sempre o link da lista, que não dá acesso à reserva.
- */
-export function Invite({
-  booking,
-  isMain,
-  onCreated,
-  onFailed,
-}: {
+interface InviteProps {
   booking: BookingByLink;
-  /** Falso enquanto pagar é o próximo passo da tela. */
+  /** Se é o próximo passo da tela. Falso enquanto falta pagar. */
   isMain: boolean;
   onCreated: (rachaToken: string) => void;
   /** A situação da reserva pode ter mudado: a tela confere. */
   onFailed: () => void;
-}) {
+}
+
+/**
+ * Na reserva confirmada: criar a lista de presença e mandar no grupo. O que sai daqui é
+ * sempre o link da lista, que não dá acesso à reserva.
+ */
+export function Invite(props: InviteProps) {
+  const { booking, isMain } = props;
   const { rachaToken } = booking;
   useEffect(() => {
     if (rachaToken) rememberList(rachaToken, booking);
   }, [rachaToken, booking]);
+  if (!rachaToken) return <CreateList {...props} />;
   return (
-    <section className="grid gap-4 border-t pt-5">
-      <div className="leading-snug">
-        <h2 className="font-semibold">{rachaToken ? "Lista de presença" : "Chame o pessoal"}</h2>
-        <p className="mt-1 text-muted-foreground">
-          {rachaToken
-            ? "Mande no grupo para cada um dizer se vai. Quem abre vê o jogo e os nomes, e não mexe na sua reserva. Para tirar nomes ou mudar as vagas, abra a lista neste aparelho."
-            : "Crie uma lista de presença e mande no grupo. Cada um diz se vai, sem criar conta."}
-        </p>
-      </div>
-      {rachaToken ? (
-        <div className="grid gap-2">
-          <a
-            href={inviteUrl(booking, rachaToken)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(buttonVariants({ variant: isMain ? "default" : "outline", size: "lg" }))}
-          >
-            <MessageCircle /> Mandar a lista no grupo
-          </a>
-          <a
-            href={`/r/${rachaToken}`}
-            className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
-          >
-            Abrir a lista
-          </a>
-        </div>
-      ) : (
-        <CreateList booking={booking} isMain={isMain} onCreated={onCreated} onFailed={onFailed} />
-      )}
-    </section>
+    <InviteStep
+      isMain={isMain}
+      title="Lista de presença"
+      text="Mande no grupo para cada um dizer se vai. Quem abre vê o jogo e os nomes, e não mexe na sua reserva. Para tirar nomes ou mudar as vagas, abra a lista neste aparelho."
+      action={
+        <a
+          href={inviteUrl(booking, rachaToken)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            buttonVariants({ variant: isMain ? "default" : "outline", size: "lg" }),
+            "flex-1",
+          )}
+        >
+          Mandar a lista no grupo
+        </a>
+      }
+    >
+      <a
+        href={`/r/${rachaToken}`}
+        className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
+      >
+        Abrir a lista
+      </a>
+    </InviteStep>
   );
 }
 
-function CreateList({ booking, isMain, onCreated, onFailed }: Parameters<typeof Invite>[0]) {
+function CreateList({ booking, isMain, onCreated, onFailed }: InviteProps) {
   const [maxPlayers, setMaxPlayers] = useState(lastMaxPlayers);
   const isSending = useRef(false);
   const [isLoading, setLoading] = useState(false);
@@ -119,7 +113,29 @@ function CreateList({ booking, isMain, onCreated, onFailed }: Parameters<typeof 
   }
 
   return (
-    <>
+    <InviteStep
+      isMain={isMain}
+      title="Chame o pessoal"
+      text="Crie a lista de presença e mande no grupo. Cada um diz se vai, sem criar conta."
+      action={
+        <>
+          {failure && (
+            <Alert variant="destructive" title="Não deu para criar a lista">
+              {failure}
+            </Alert>
+          )}
+          <Button
+            variant={isMain ? "default" : "outline"}
+            size="lg"
+            className="flex-1"
+            loading={isLoading}
+            onClick={create}
+          >
+            {isLoading ? "Criando a lista…" : "Criar lista de presença"}
+          </Button>
+        </>
+      }
+    >
       <Field>
         <FieldLabel htmlFor="max-players">Quantos jogam</FieldLabel>
         <MaxPlayersSelect
@@ -133,15 +149,35 @@ function CreateList({ booking, isMain, onCreated, onFailed }: Parameters<typeof 
           quiser.
         </FieldDescription>
       </Field>
-      {failure && <Alert variant="destructive">{failure}</Alert>}
-      <Button
-        variant={isMain ? "default" : "outline"}
-        size="lg"
-        loading={isLoading}
-        onClick={create}
-      >
-        {isLoading ? "Criando a lista…" : "Criar lista de presença"}
-      </Button>
+    </InviteStep>
+  );
+}
+
+/** A ação fica presa embaixo quando é o próximo passo da tela; senão, no lugar dela. */
+function InviteStep({
+  isMain,
+  title,
+  text,
+  action,
+  children,
+}: {
+  isMain: boolean;
+  title: string;
+  text: string;
+  action: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <section className="grid gap-3">
+        <div>
+          <h2 className="type-title">{title}</h2>
+          <p className="mt-1 text-muted-foreground">{text}</p>
+        </div>
+        {children}
+        {!isMain && action}
+      </section>
+      {isMain && <ActionBar className="order-last flex-wrap">{action}</ActionBar>}
     </>
   );
 }

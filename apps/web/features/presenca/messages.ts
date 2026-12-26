@@ -1,4 +1,4 @@
-import type { BookingByLink } from "@racha/contracts";
+import type { Racha } from "@racha/contracts";
 import { formatDate, formatTimeRange, utcToLocal, whatsAppShareUrl } from "@racha/core";
 
 /** Endereço da lista, no site em que a pessoa está. É o que pode ir para o grupo. */
@@ -9,7 +9,9 @@ export const listUrl = (rachaToken: string) => `${window.location.origin}/r/${ra
  * aqui: só o da lista.
  */
 export function inviteUrl(
-  { arena, courtName, startsAt, endsAt }: BookingByLink,
+  { arena, courtName, startsAt, endsAt }: Pick<Racha, "courtName" | "startsAt" | "endsAt"> & {
+    arena: Pick<Racha["arena"], "name">;
+  },
   rachaToken: string,
 ): string {
   const when = `${formatDate(utcToLocal(startsAt).date)}, ${formatTimeRange({ startsAt, endsAt })}`;
